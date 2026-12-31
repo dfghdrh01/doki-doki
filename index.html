@@ -621,11 +621,6 @@ main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 26px 20px 40px; 
       <div id="onlineExamGrid" class="exam-grid"></div>
       <p id="onlineEmpty" class="empty" hidden>Chưa có đề nào từ giáo viên.</p>
 
-      <div class="section-head">
-        <h2>Đề mẫu luyện tập</h2>
-      </div>
-      <div id="examGrid" class="exam-grid"></div>
-      <p id="emptySearch" class="empty" hidden>Không tìm thấy đề phù hợp.</p>
     </div>
 
     <div id="teacherBar" class="teacher-bar" hidden>
@@ -1461,72 +1456,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     console.error("Không khởi tạo được Supabase:", e);
   }
 
-  // ==================== ĐỀ MẪU LUYỆN TẬP ====================
-  const SAMPLE_EXAMS = [
-    {
-      id: "sample-toan-10-ham-so",
-      source: "sample",
-      subject: "Toán",
-      grade: "Lớp 10",
-      title: "Kiểm tra 15 phút – Hàm số bậc hai",
-      desc: "Ôn tập parabol, đồ thị hàm số bậc hai và phương trình bậc hai.",
-      duration: 900,
-      author: "doki doki",
-      questions: [
-        { text: "Tập xác định của hàm số y = (x + 1)/(x − 2) là:", options: ["ℝ", "ℝ \\ {2}", "ℝ \\ {−1}", "(2; +∞)"], answer: 1, explain: "Hàm số xác định khi x − 2 ≠ 0, tức x ≠ 2. Vậy tập xác định là ℝ \\ {2}." },
-        { text: "Cho parabol (P): y = x² − 4x + 3. Tọa độ đỉnh của (P) là:", options: ["(2; −1)", "(−2; −1)", "(2; 1)", "(−2; 1)"], answer: 0, explain: "Hoành độ đỉnh x = −b/(2a) = 4/2 = 2; tung độ y = 2² − 4·2 + 3 = −1. Vậy đỉnh I(2; −1)." },
-        { text: "Tập nghiệm của phương trình x² − 5x + 6 = 0 là:", options: ["{2; 3}", "{−2; −3}", "{1; 6}", "∅"], answer: 0, explain: "x² − 5x + 6 = (x − 2)(x − 3) = 0 nên x = 2 hoặc x = 3." },
-        { text: "Hàm số y = −2x² + 3x − 1 đồng biến trên khoảng nào dưới đây?", options: ["(−∞; 3/4)", "(3/4; +∞)", "(−∞; 3/2)", "(3/2; +∞)"], answer: 0, explain: "a = −2 < 0 nên hàm số đồng biến trên (−∞; −b/(2a)) = (−∞; 3/4)." },
-        { text: "Giá trị nhỏ nhất của hàm số y = x² + 2x + 5 là:", options: ["4", "5", "3", "6"], answer: 0, explain: "y = (x + 1)² + 4 ≥ 4, dấu bằng xảy ra khi x = −1. Vậy giá trị nhỏ nhất bằng 4." },
-        { text: "Tập nghiệm của bất phương trình x² − 3x + 2 < 0 là:", options: ["(1; 2)", "(−∞; 1) ∪ (2; +∞)", "[1; 2]", "ℝ"], answer: 0, explain: "x² − 3x + 2 = (x − 1)(x − 2) < 0 ⇔ 1 < x < 2. Tập nghiệm là (1; 2)." },
-        { text: "Parabol y = ax² + bx + c có đỉnh I(1; −2) và đi qua A(3; 6). Giá trị của a là:", options: ["2", "−2", "1/2", "4"], answer: 0, explain: "Từ đỉnh I(1; −2): y = a(x − 1)² − 2. Thay A(3; 6): 6 = 4a − 2 ⇒ a = 2." },
-        { text: "Phương trình x² − 2(m + 1)x + m² + 2 = 0 có hai nghiệm trái dấu khi:", options: ["m > 1", "m < −1", "−1 < m < 1", "Không tồn tại m"], answer: 3, explain: "Hai nghiệm trái dấu khi ac < 0, tức m² + 2 < 0 — vô nghiệm với mọi m. Vậy không tồn tại m." }
-      ]
-    },
-    {
-      id: "sample-anh-9-unit3",
-      source: "sample",
-      subject: "Tiếng Anh",
-      grade: "Lớp 9",
-      title: "Kiểm tra 15 phút – Unit 3: Community Service",
-      desc: "Ngữ pháp thì quá khứ đơn, hiện tại hoàn thành và từ vựng về hoạt động tình nguyện.",
-      duration: 600,
-      author: "doki doki",
-      questions: [
-        { text: "She ______ her homework before going to bed yesterday.", options: ["finishes", "finished", "has finished", "finish"], answer: 1, explain: "Yesterday là dấu hiệu thì quá khứ đơn, chủ ngữ số ít nên dùng finished." },
-        { text: "They often ______ old clothes to charity.", options: ["donate", "donates", "donating", "to donate"], answer: 0, explain: "Often là dấu hiệu thì hiện tại đơn; chủ ngữ They nên động từ giữ nguyên mẫu: donate." },
-        { text: "The word “volunteer” is closest in meaning to:", options: ["a person who works without payment", "a person who works for money", "a kind of job", "a student"], answer: 0, explain: "Volunteer = người làm việc tình nguyện, không nhận thù lao." },
-        { text: "The weather today is ______ than it was yesterday.", options: ["hot", "hotter", "hottest", "more hot"], answer: 1, explain: "So sánh hơn với tính từ ngắn: hot → hotter than." },
-        { text: "We should ______ plastic bags to protect the environment.", options: ["reduce", "increase", "raise", "grow"], answer: 0, explain: "reduce = giảm bớt; phù hợp ngữ cảnh bảo vệ môi trường." },
-        { text: "Choose the correct sentence:", options: ["I have lived here since 2015.", "I live here since 2015.", "I am living here since 2015.", "I lived here since 2015."], answer: 0, explain: "Since + mốc thời gian dùng với thì hiện tại hoàn thành: have lived." },
-        { text: "If you ______ more, you will learn better.", options: ["study", "studied", "will study", "studying"], answer: 0, explain: "Câu điều kiện loại 1: If + S + V(hiện tại đơn), S + will + V." },
-        { text: "The opposite of “borrow” is ______.", options: ["lend", "give", "take", "keep"], answer: 0, explain: "borrow = mượn; từ trái nghĩa là lend = cho mượn." }
-      ]
-    },
-    {
-      id: "sample-su-12-cmtt8",
-      source: "sample",
-      subject: "Lịch sử",
-      grade: "Lớp 12",
-      title: "Ôn tập – Cách mạng tháng Tám 1945",
-      desc: "Các mốc thời gian, sự kiện và ý nghĩa của Cách mạng tháng Tám năm 1945.",
-      duration: 720,
-      author: "doki doki",
-      questions: [
-        { text: "Cách mạng tháng Tám 1945 diễn ra và giành thắng lợi trong vòng 15 ngày, từ:", options: ["14/8 đến 28/8/1945", "19/8 đến 25/8/1945", "9/3 đến 10/3/1945", "2/9 đến 15/9/1945"], answer: 0, explain: "Cách mạng tháng Tám diễn ra từ 14/8 đến 28/8/1945 (15 ngày)." },
-        { text: "Ngày 2/9/1945 gắn với sự kiện nào?", options: ["Chủ tịch Hồ Chí Minh đọc Tuyên ngôn Độc lập", "Thành lập Đảng Cộng sản Việt Nam", "Tổng tuyển cử bầu Quốc hội", "Chiến thắng Điện Biên Phủ"], answer: 0, explain: "Ngày 2/9/1945, tại Quảng trường Ba Đình, Chủ tịch Hồ Chí Minh đọc Tuyên ngôn Độc lập, khai sinh nước Việt Nam Dân chủ Cộng hòa." },
-        { text: "Hội nghị toàn quốc của Đảng họp tại Tân Trào (Tuyên Quang) diễn ra vào thời gian:", options: ["13 – 15/8/1945", "14 – 15/8/1945", "16 – 17/8/1945", "19/8/1945"], answer: 0, explain: "Hội nghị toàn quốc của Đảng họp tại Tân Trào từ 13 đến 15/8/1945, quyết định phát động Tổng khởi nghĩa." },
-        { text: "Ngày 19/8/1945 là ngày khởi nghĩa giành chính quyền thắng lợi ở:", options: ["Hà Nội", "Huế", "Sài Gòn", "Tuyên Quang"], answer: 0, explain: "Khởi nghĩa thắng lợi ở Hà Nội ngày 19/8/1945, sau đó lan ra cả nước." },
-        { text: "Đội Việt Nam Tuyên truyền Giải phóng quân được thành lập ngày:", options: ["22/12/1944", "15/5/1945", "13/8/1945", "19/8/1945"], answer: 0, explain: "Đội được thành lập ngày 22/12/1944 tại Cao Bằng." },
-        { text: "Chỉ thị “Nhật – Pháp bắn nhau và hành động của chúng ta” được Ban Thường vụ Trung ương Đảng ra ngày:", options: ["9/3/1945", "12/3/1945", "14/8/1945", "19/5/1945"], answer: 1, explain: "Chỉ thị ra ngày 12/3/1945, xác định kẻ thù chính là phát xít Nhật và phát động cao trào kháng Nhật cứu nước." },
-        { text: "Sự kiện nào tạo thời cơ “ngàn năm có một” cho Tổng khởi nghĩa tháng Tám 1945?", options: ["Nhật Bản đầu hàng Đồng minh không điều kiện (15/8/1945)", "Pháp đảo chính Nhật (9/3/1945)", "Hồng quân Liên Xô tấn công quân Nhật ở Đông Bắc Á", "Hội nghị Ianta (2/1945)"], answer: 0, explain: "Ngày 15/8/1945, Nhật Bản tuyên bố đầu hàng Đồng minh, tạo thời cơ thuận lợi cho Tổng khởi nghĩa." },
-        { text: "Cách mạng tháng Tám 1945 mang tính chất:", options: ["Cuộc cách mạng giải phóng dân tộc, mang tính dân chủ nhân dân", "Cuộc cách mạng dân chủ tư sản kiểu mới", "Cuộc cách mạng vô sản", "Cuộc cách mạng dân chủ tư sản kiểu cũ"], answer: 0, explain: "Cách mạng tháng Tám là cuộc cách mạng giải phóng dân tộc, mang tính chất dân chủ nhân dân." }
-      ]
-    }
-  ];
-
   const SUBJECTS = ["Toán", "Ngữ văn", "Tiếng Anh", "Vật lí", "Hoá học", "Sinh học", "Lịch sử", "Địa lí", "GDCD", "Tin học", "Công nghệ", "Khác"];
-  const STORE_KEY = "doki_doki_history_v1";
   const LETTERS = "ABCD";
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
@@ -1585,20 +1515,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   function examQuestions(exam) { return exam.questions || []; }
 
-  function localHistory() {
-    try {
-      const raw = localStorage.getItem(STORE_KEY);
-      const arr = raw ? JSON.parse(raw) : [];
-      return Array.isArray(arr) ? arr : [];
-    } catch (e) { return []; }
-  }
-  function saveLocalHistory(arr) {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(arr.slice(0, 200))); } catch (e) {}
-  }
-  function latestLocal(examId) {
-    const list = localHistory().filter(function (h) { return h.examId === examId; });
-    return list.length ? list[0] : null;
-  }
   function latestSubmission(examId) {
     const list = state.mySubmissions.filter(function (s) { return s.exam_id === examId; });
     return list.length ? list[0] : null;
@@ -2079,7 +1995,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     const sel = $("#subjectFilter");
     const subs = [];
     SUBJECTS.forEach(function (s) { if (subs.indexOf(s) === -1) subs.push(s); });
-    SAMPLE_EXAMS.concat(state.onlineExams).forEach(function (e) {
+    state.onlineExams.forEach(function (e) {
       if (e.subject && subs.indexOf(e.subject) === -1) subs.push(e.subject);
     });
     sel.innerHTML = '<option value="">Tất cả môn học</option>' +
@@ -2095,7 +2011,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $("#heroTitle").textContent = "Xin chào, " + p.full_name + "!";
     $("#heroSub").textContent = teacher
       ? "Tạo đề trắc nghiệm, giao cho học sinh và theo dõi kết quả nộp bài."
-      : "Chọn đề của giáo viên hoặc đề mẫu để ôn luyện, làm bài và xem lời giải ngay.";
+      : "Chọn đề của giáo viên để làm bài, xem kết quả và lời giải ngay.";
 
     if (teacher) {
       const subs = state.teacherSubs;
@@ -2105,12 +2021,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       $("#statAvgLabel").textContent = "Bài nộp";
       $("#statAvg").textContent = String(subs.length);
     } else {
-      const history = localHistory();
-      const attempts = state.mySubmissions.length + history.length;
-      const scores = state.mySubmissions.map(function (s) { return Number(s.score); })
-        .concat(history.map(function (h) { return Number(h.score); }));
+      const scores = state.mySubmissions.map(function (s) { return Number(s.score); });
       $("#statDoneLabel").textContent = "Bài đã làm";
-      $("#statDone").textContent = String(attempts);
+      $("#statDone").textContent = String(state.mySubmissions.length);
       $("#statAvgLabel").textContent = "Điểm trung bình";
       $("#statAvg").textContent = scores.length
         ? fmtScore(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length)
@@ -2175,25 +2088,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       ? "Chưa có đề nào từ giáo viên."
       : "Không có đề nào phù hợp với bộ lọc.";
 
-    // --- Đề mẫu ---
-    const samples = SAMPLE_EXAMS.filter(match);
-    $("#examGrid").innerHTML = samples.map(function (e) {
-      const last = latestLocal(e.id);
-      const status = last
-        ? '<span class="exam-status done">Đã làm · ' + fmtScore(last.score) + " điểm</span>"
-        : '<span class="exam-status">Chưa làm</span>';
-      return '<article class="exam-card">' +
-        '<div class="exam-tags"><span class="tag">' + esc(e.subject) + "</span>" +
-          '<span class="tag grade">' + esc(e.grade) + "</span>" + status + "</div>" +
-        "<h3>" + esc(e.title) + "</h3>" +
-        '<p class="desc">' + esc(e.desc) + "</p>" +
-        '<div class="exam-foot">' +
-          '<span class="exam-meta">⏱ ' + Math.round(examDuration(e) / 60) + " phút · " + examQuestions(e).length + " câu</span>" +
-          '<button class="btn btn-primary" data-start-sample="' + esc(e.id) + '">' + (last ? "Làm lại" : "Làm bài") + "</button>" +
-        "</div>" +
-      "</article>";
-    }).join("");
-    $("#emptySearch").hidden = samples.length !== 0;
   }
 
   function renderTeacherExams() {
@@ -2452,22 +2346,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           showToast("Không lưu được bài nộp lên máy chủ. Kết quả vẫn hiển thị bên dưới.");
         }
       }
-    } else {
-      const history = localHistory();
-      history.unshift({
-        examId: exam.id,
-        title: exam.title,
-        subject: exam.subject,
-        score: score,
-        correct: correct,
-        wrong: wrong,
-        blank: blank,
-        total: total,
-        elapsed: elapsed,
-        answers: state.answers.slice(),
-        at: Date.now()
-      });
-      saveLocalHistory(history);
     }
 
     if (auto) showToast("Hết giờ! Bài của bạn đã được nộp tự động.");
@@ -2624,20 +2502,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
   }
 
-  function openLocalReview(at) {
-    const rec = localHistory().filter(function (h) { return String(h.at) === String(at); })[0];
-    if (!rec || !rec.answers) return;
-    const exam = SAMPLE_EXAMS.filter(function (e) { return e.id === rec.examId; })[0];
-    if (!exam) { showToast("Không tìm thấy đề."); return; }
-    const review = buildStoredReview(exam, rec);
-    showReviewView(
-      rec.title,
-      rec.subject + " (đề mẫu) · " + fmtDate(rec.at) + " · " + fmtScore(rec.score) + "/10 · đúng " + rec.correct + "/" + rec.total + " câu",
-      review,
-      "history"
-    );
-  }
-
   function openTeacherReview(subId) {
     const sub = state.teacherSubs.filter(function (s) { return s.id === subId; })[0];
     if (!sub) return;
@@ -2670,27 +2534,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         at: s.created_at,
         canReview: !!(ex && ex.show_answers !== false)
       };
-    }).concat(localHistory().map(function (h) {
-      return {
-        kind: "local",
-        at: h.at,
-        title: h.title,
-        subject: h.subject + " (đề mẫu)",
-        score: h.score,
-        correct: h.correct,
-        total: h.total,
-        elapsed: h.elapsed,
-        canReview: !!h.answers
-      };
-    }));
+    });
     rows.sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
 
     $("#historyList").innerHTML = rows.map(function (h) {
       const cls = h.score >= 8 ? "done" : h.score >= 5 ? "mid" : "low";
       const reviewBtn = h.canReview
-        ? (h.kind === "online"
-            ? '<button class="btn btn-ghost btn-sm" data-review-online="' + esc(h.id) + '">Xem bài</button>'
-            : '<button class="btn btn-ghost btn-sm" data-review-local="' + esc(h.at) + '">Xem bài</button>')
+        ? '<button class="btn btn-ghost btn-sm" data-review-online="' + esc(h.id) + '">Xem bài</button>'
         : "";
       return '<div class="history-item">' +
         "<div><h3>" + esc(h.title) + "</h3>" +
@@ -3002,12 +2852,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $("#searchInput").addEventListener("input", renderHome);
     $("#subjectFilter").addEventListener("change", renderHome);
 
-    $("#examGrid").addEventListener("click", function (e) {
-      const btn = e.target.closest("[data-start-sample]");
-      if (!btn) return;
-      const exam = SAMPLE_EXAMS.filter(function (x) { return x.id === btn.dataset.startSample; })[0];
-      if (exam) startExam(exam, "sample");
-    });
     $("#onlineExamGrid").addEventListener("click", function (e) {
       const btn = e.target.closest("[data-start-online]");
       if (!btn) return;
@@ -3078,9 +2922,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     // Xem lại bài làm (lịch sử học sinh / bài nộp giáo viên)
     $("#historyList").addEventListener("click", function (e) {
       const on = e.target.closest("[data-review-online]");
-      if (on) { openStudentReview(on.dataset.reviewOnline); return; }
-      const loc = e.target.closest("[data-review-local]");
-      if (loc) openLocalReview(loc.dataset.reviewLocal);
+      if (on) { openStudentReview(on.dataset.reviewOnline); }
     });
     $("#submissionList").addEventListener("click", function (e) {
       const b = e.target.closest("[data-teacher-review]");
