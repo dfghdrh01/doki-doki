@@ -238,6 +238,14 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 60px; }
 }
 .editor-row { display: flex; gap: 14px; flex-wrap: wrap; }
 .editor-row .field.grow { flex: 1; min-width: 220px; }
+.ed-settings {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px;
+  background: #fbfaff; border: 1px solid var(--line); border-radius: 14px;
+  padding: 12px 14px; margin-bottom: 16px;
+}
+.check { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; color: #3f4a5c; cursor: pointer; padding: 5px 0; }
+.check input { width: 17px; height: 17px; accent-color: var(--blue); flex: none; cursor: pointer; }
+.ed-settings .ed-due { grid-column: 1 / -1; margin-bottom: 4px; }
 .ed-questions { display: flex; flex-direction: column; gap: 14px; margin: 8px 0 14px; }
 .ed-q { border: 1px solid var(--line); border-radius: 16px; padding: 16px; background: #fbfaff; }
 .ed-q-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
@@ -341,6 +349,9 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 60px; }
 .result-stats span { font-size: 12.5px; color: var(--muted); }
 .result-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
+.review-wrap { max-width: 820px; margin: 0 auto; }
+.result-note { margin: -6px 0 14px !important; padding: 10px 12px; border-radius: 10px; background: var(--warn-soft); color: #92400e; font-size: 13px; font-weight: 600; }
+.history-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .review-list { margin-top: 22px; display: flex; flex-direction: column; gap: 14px; }
 .review-item { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
 .review-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
@@ -423,6 +434,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 60px; }
   .user-area { gap: 6px; }
 }
 @media (max-width: 460px) {
+  .ed-settings { grid-template-columns: 1fr; }
   .hero-card { width: 100%; }
   .hero-stat { flex: 1; min-width: 0; padding: 12px 10px; }
   .exam-grid { grid-template-columns: 1fr; }
@@ -605,6 +617,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 60px; }
       <div class="result-info">
         <h2 id="resultExam"></h2>
         <p id="resultSummary"></p>
+        <p id="resultNote" class="result-note" hidden></p>
         <div class="result-stats">
           <div><b id="resCorrect">0</b><span>Câu đúng</span></div>
           <div><b id="resWrong">0</b><span>Câu sai</span></div>
@@ -628,6 +641,16 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 60px; }
     <p id="historyEmpty" class="empty" hidden>Chưa có bài nào được làm.</p>
   </section>
 
+  <!-- REVIEW FROM HISTORY / TEACHER -->
+  <section id="view-review" class="view">
+    <div class="review-wrap">
+      <button class="btn-back" id="btnRvBack">← Quay lại</button>
+      <h2 class="page-title" id="rvTitle">Xem lại bài làm</h2>
+      <p class="section-sub" id="rvMeta"></p>
+      <div id="rvList" class="review-list"></div>
+    </div>
+  </section>
+
   <!-- TEACHER: EDITOR -->
   <section id="view-editor" class="view">
     <div class="editor-wrap">
@@ -648,6 +671,16 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 60px; }
           <label class="field">
             <span>Thời gian (phút)</span>
             <input id="edDuration" type="number" min="1" max="180" value="15" />
+          </label>
+        </div>
+        <div class="ed-settings">
+          <label class="check"><input type="checkbox" id="edShuffleQ" /><span>Đảo thứ tự câu hỏi</span></label>
+          <label class="check"><input type="checkbox" id="edShuffleO" /><span>Đảo thứ tự đáp án</span></label>
+          <label class="check"><input type="checkbox" id="edShowAnswers" checked /><span>Cho xem đáp án sau khi nộp</span></label>
+          <label class="check"><input type="checkbox" id="edAllowRetry" checked /><span>Cho phép làm lại</span></label>
+          <label class="field ed-due">
+            <span>Hạn nộp (không bắt buộc)</span>
+            <input id="edDue" type="datetime-local" />
           </label>
         </div>
         <div id="edQuestions" class="ed-questions"></div>
@@ -791,13 +824,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     myExams: [],
     mySubmissions: [],
     teacherSubs: [],
-    saveTarget: null, // { kind: "online" | "sample", exam: {...} }
     exam: null,
+    originExam: null,
+    questionOrder: [],
+    optionOrders: [],
     answers: [],
     current: 0,
     remaining: 0,
     timerId: null,
-    result: null
+    result: null,
+    reviewFrom: "history",
+    viewExam: null
   };
 
   // ==================== TIỆN ÍCH ====================
@@ -974,27 +1011,22 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   async function loadData() {
-    state.onlineExams = [];
-    state.myExams = [];
-    state.mySubmissions = [];
-    state.teacherSubs = [];
-
     if (!isTeacher()) {
       const ex = await sb.from("exams")
-        .select("id, title, subject, duration_seconds, created_at, teacher_id, questions, profiles!exams_teacher_id_fkey(full_name)")
+        .select("id, title, subject, duration_seconds, created_at, teacher_id, questions, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, profiles!exams_teacher_id_fkey(full_name)")
         .eq("published", true)
         .order("created_at", { ascending: false })
         .limit(100);
       if (!ex.error) state.onlineExams = ex.data || [];
 
       let sub = await sb.from("submissions")
-        .select("id, exam_id, score, correct, total, elapsed, created_at, exam:exams(title, subject)")
+        .select("id, exam_id, score, correct, total, elapsed, created_at, answers, question_order, option_orders, exam:exams(title, subject, show_answers)")
         .eq("student_id", state.user.id)
         .order("created_at", { ascending: false })
         .limit(200);
       if (sub.error) {
         sub = await sb.from("submissions")
-          .select("id, exam_id, score, correct, total, elapsed, created_at")
+          .select("id, exam_id, score, correct, total, elapsed, created_at, answers, question_order, option_orders")
           .eq("student_id", state.user.id)
           .order("created_at", { ascending: false })
           .limit(200);
@@ -1002,16 +1034,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (!sub.error) state.mySubmissions = sub.data || [];
     } else {
       const ex = await sb.from("exams")
-        .select("id, title, subject, duration_seconds, created_at, teacher_id, questions")
+        .select("id, title, subject, duration_seconds, created_at, teacher_id, questions, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at")
         .eq("teacher_id", state.user.id)
         .order("created_at", { ascending: false });
-      if (ex.error) throw ex.error;
-      state.myExams = ex.data || [];
+      if (!ex.error) state.myExams = ex.data || [];
 
       if (state.myExams.length) {
         const ids = state.myExams.map(function (x) { return x.id; });
         const sub = await sb.from("submissions")
-          .select("id, exam_id, score, correct, total, elapsed, created_at, student_id, profiles!submissions_student_id_fkey(full_name)")
+          .select("id, exam_id, score, correct, total, elapsed, created_at, student_id, answers, question_order, option_orders, profiles!submissions_student_id_fkey(full_name)")
           .in("exam_id", ids)
           .order("created_at", { ascending: false })
           .limit(500);
@@ -1167,17 +1198,30 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $("#onlineCount").textContent = online.length + " đề";
     $("#onlineExamGrid").innerHTML = online.map(function (e) {
       const last = latestSubmission(e.id);
+      const due = e.due_at ? new Date(e.due_at).getTime() : null;
+      const expired = due !== null && due < Date.now();
+      const exhausted = e.allow_retry === false && !!last;
       const status = last
         ? '<span class="exam-status done">Đã nộp · ' + fmtScore(last.score) + " điểm</span>"
-        : '<span class="exam-status">Chưa làm</span>';
+        : expired
+          ? '<span class="exam-status">Hết hạn</span>'
+          : '<span class="exam-status">Chưa làm</span>';
+      const extraTags =
+        (e.shuffle_questions || e.shuffle_options ? '<span class="tag grade">Đảo đề</span>' : "") +
+        (e.show_answers === false ? '<span class="tag grade">Không xem đáp án</span>' : "") +
+        (e.allow_retry === false ? '<span class="tag grade">Làm 1 lần</span>' : "");
+      let action;
+      if (expired) action = '<button class="btn btn-ghost" disabled>Hết hạn</button>';
+      else if (exhausted) action = '<button class="btn btn-ghost" disabled>Đã nộp</button>';
+      else action = '<button class="btn btn-primary" data-start-online="' + esc(e.id) + '">' + (last ? "Làm lại" : "Làm bài") + "</button>";
       return '<article class="exam-card">' +
         '<div class="exam-tags"><span class="tag">' + esc(e.subject) + "</span>" +
-          '<span class="tag grade">' + esc(teacherName(e)) + "</span>" + status + "</div>" +
+          '<span class="tag grade">' + esc(teacherName(e)) + "</span>" + extraTags + status + "</div>" +
         "<h3>" + esc(e.title) + "</h3>" +
-        '<p class="desc">Đề do giáo viên giao trên hệ thống.</p>' +
+        '<p class="desc">Đề do giáo viên giao trên hệ thống' + (e.due_at ? " · Hạn nộp " + fmtDate(e.due_at) : "") + ".</p>" +
         '<div class="exam-foot">' +
           '<span class="exam-meta">⏱ ' + Math.round(examDuration(e) / 60) + " phút · " + examQuestions(e).length + " câu</span>" +
-          '<button class="btn btn-primary" data-start-online="' + esc(e.id) + '">' + (last ? "Làm lại" : "Làm bài") + "</button>" +
+          action +
         "</div>" +
       "</article>";
     }).join("");
@@ -1216,11 +1260,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const avg = subs.length
         ? fmtScore(subs.reduce(function (a, s) { return a + Number(s.score || 0); }, 0) / subs.length)
         : "—";
+      const extraTags =
+        (e.shuffle_questions || e.shuffle_options ? '<span class="tag grade">Đảo đề</span>' : "") +
+        (e.show_answers === false ? '<span class="tag grade">Ẩn đáp án</span>' : "") +
+        (e.allow_retry === false ? '<span class="tag grade">Làm 1 lần</span>' : "");
       return '<article class="exam-card">' +
         '<div class="exam-tags"><span class="tag">' + esc(e.subject) + "</span>" +
-          '<span class="tag grade">' + Math.round(examDuration(e) / 60) + " phút</span></div>" +
+          '<span class="tag grade">' + Math.round(examDuration(e) / 60) + " phút</span>" + extraTags + "</div>" +
         "<h3>" + esc(e.title) + "</h3>" +
-        '<p class="desc">' + examQuestions(e).length + " câu hỏi · " + fmtDate(e.created_at) + "</p>" +
+        '<p class="desc">' + examQuestions(e).length + " câu hỏi · " + fmtDate(e.created_at) + (e.due_at ? " · hạn " + fmtDate(e.due_at) : "") + "</p>" +
         '<div class="exam-meta">' + subs.length + " bài nộp · điểm TB " + avg + "</div>" +
         '<div class="exam-actions">' +
           '<button class="btn btn-primary btn-sm" data-view-subs="' + esc(e.id) + '">Xem bài nộp (' + subs.length + ")</button>" +
@@ -1235,21 +1283,71 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return state.onlineExams.filter(function (e) { return e.id === id; })[0] || null;
   }
 
+  function shuffleArray(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function buildRuntimeExam(origin) {
+    const qs = examQuestions(origin);
+    let qOrder = qs.map(function (_, i) { return i; });
+    if (origin.shuffle_questions) qOrder = shuffleArray(qOrder);
+    const optionOrders = qOrder.map(function (origIdx) {
+      const q = qs[origIdx];
+      let order = (q.options || []).map(function (_, i) { return i; });
+      if (origin.shuffle_options && order.length > 1) order = shuffleArray(order);
+      return order;
+    });
+    const runtimeQs = qOrder.map(function (origIdx, j) {
+      const q = qs[origIdx];
+      const order = optionOrders[j];
+      return {
+        text: q.text,
+        options: order.map(function (orig) { return q.options[orig]; }),
+        answer: order.indexOf(q.answer),
+        explain: q.explain
+      };
+    });
+    return Object.assign({}, origin, {
+      questions: runtimeQs,
+      _question_order: qOrder,
+      _option_orders: optionOrders
+    });
+  }
+
   function startExam(exam, kind) {
     if (!exam) return;
-    stopTimer();
-    closeModal();
+    if (kind === "online") {
+      if (exam.due_at && new Date(exam.due_at).getTime() < Date.now()) {
+        showToast("Đề này đã hết hạn nộp bài.");
+        return;
+      }
+      if (exam.allow_retry === false && latestSubmission(exam.id)) {
+        showToast("Bạn đã nộp đề này và giáo viên không cho làm lại.");
+        return;
+      }
+    }
     const questions = examQuestions(exam);
     if (!questions.length) { showToast("Đề này chưa có câu hỏi nào."); return; }
-    state.exam = exam;
+    stopTimer();
+    closeModal();
+    const runtime = buildRuntimeExam(exam);
+    state.originExam = exam;
+    state.exam = runtime;
     state.examKind = kind;
-    state.answers = new Array(questions.length).fill(null);
+    state.questionOrder = runtime._question_order;
+    state.optionOrders = runtime._option_orders;
+    state.answers = new Array(runtime.questions.length).fill(null);
     state.current = 0;
     state.remaining = examDuration(exam);
     state.result = null;
 
     $("#examTitle").textContent = exam.title;
-    $("#examMeta").textContent = exam.subject + " · " + questions.length + " câu · " + Math.round(examDuration(exam) / 60) + " phút";
+    $("#examMeta").textContent = exam.subject + " · " + questions.length + " câu · " + Math.round(examDuration(exam) / 60) + " phút" + (exam.shuffle_questions || exam.shuffle_options ? " · Đề đảo" : "");
     renderQuestion();
     renderQuestionNav();
     updateProgress();
@@ -1380,7 +1478,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     const elapsed = Math.max(0, examDuration(exam) - state.remaining);
 
     state.result = {
-      exam: exam,
+      exam: state.originExam || exam,
       kind: state.examKind,
       review: review,
       record: { score: score, correct: correct, wrong: wrong, blank: blank, total: total, elapsed: elapsed, at: Date.now() }
@@ -1392,6 +1490,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           exam_id: exam.id,
           student_id: state.user.id,
           answers: state.answers,
+          question_order: state.questionOrder,
+          option_orders: state.optionOrders,
           correct: correct,
           total: total,
           score: score,
@@ -1400,7 +1500,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (ins.error) throw ins.error;
       } catch (err) {
         console.error(err);
-        showToast("Không lưu được bài nộp lên máy chủ. Kết quả vẫn hiển thị bên dưới.");
+        const m = (err && err.message) || "";
+        if (/row-level security/i.test(m) || (err && err.code === "42501")) {
+          showToast("Không nộp được: đề đã hết hạn hoặc bạn đã hết lượt làm bài.");
+        } else {
+          showToast("Không lưu được bài nộp lên máy chủ. Kết quả vẫn hiển thị bên dưới.");
+        }
       }
     } else {
       const history = localHistory();
@@ -1414,6 +1519,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         blank: blank,
         total: total,
         elapsed: elapsed,
+        answers: state.answers.slice(),
         at: Date.now()
       });
       saveLocalHistory(history);
@@ -1450,35 +1556,157 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $("#resBlank").textContent = String(r.blank);
     $("#resTime").textContent = fmtClock(r.elapsed);
 
+    const showAns = res.exam.show_answers !== false;
+    const note = $("#resultNote");
+    if (showAns) {
+      note.hidden = true;
+      note.textContent = "";
+    } else {
+      note.hidden = false;
+      note.textContent = "Giáo viên không cho phép xem đáp án của đề này.";
+    }
+    $("#btnReview").hidden = !showAns;
+
+    let canRetry = true;
+    if (res.kind === "online") {
+      if (res.exam.allow_retry === false) canRetry = false;
+      if (res.exam.due_at && new Date(res.exam.due_at).getTime() < Date.now()) canRetry = false;
+    }
+    $("#btnRetry").hidden = !canRetry;
+
     const reviewList = $("#reviewList");
     reviewList.hidden = true;
     $("#btnReview").textContent = "Xem lời giải";
-    reviewList.innerHTML = res.review.map(function (item) {
-      const q = item.q;
-      const badgeText = item.status === "ok" ? "Đúng" : item.status === "bad" ? "Sai" : "Chưa làm";
-      const opts = (q.options || []).map(function (opt, idx) {
-        let cls = "option";
-        let mark = "";
-        if (idx === item.answer) { cls += " correct"; mark = "✓"; }
-        if (idx === item.chosen && item.chosen !== item.answer) { cls += " wrong"; mark = "✗"; }
-        return '<div class="' + cls + '">' +
-          '<span class="letter">' + (LETTERS[idx] || idx + 1) + "</span>" +
-          "<span><span>" + esc(opt) + "</span>" +
-            (idx === item.chosen ? '<span class="exp">Bạn chọn đáp án này</span>' : "") +
-          "</span>" +
-          (mark ? '<span class="mark">' + mark + "</span>" : "") +
-        "</div>";
-      }).join("");
-      return '<article class="review-item">' +
-        '<div class="review-head">' +
-          '<span class="q-index">Câu ' + (item.index + 1) + "</span>" +
-          '<span class="badge ' + item.status + '">' + badgeText + "</span>" +
-        "</div>" +
-        '<p class="question-text">' + esc(q.text) + "</p>" +
-        '<div class="options">' + opts + "</div>" +
-        (q.explain ? '<div class="explain-box"><b>Giải thích:</b> ' + esc(q.explain) + "</div>" : "") +
-      "</article>";
+    reviewList.innerHTML = reviewListHtml(res.review);
+  }
+
+  function reviewItemHtml(item) {
+    const q = item.q;
+    const badgeText = item.status === "ok" ? "Đúng" : item.status === "bad" ? "Sai" : "Chưa làm";
+    const opts = (q.options || []).map(function (opt, idx) {
+      let cls = "option";
+      let mark = "";
+      if (idx === item.answer) { cls += " correct"; mark = "✓"; }
+      if (idx === item.chosen && item.chosen !== item.answer) { cls += " wrong"; mark = "✗"; }
+      return '<div class="' + cls + '">' +
+        '<span class="letter">' + (LETTERS[idx] || idx + 1) + "</span>" +
+        "<span><span>" + esc(opt) + "</span>" +
+          (idx === item.chosen ? '<span class="exp">Bạn chọn đáp án này</span>' : "") +
+        "</span>" +
+        (mark ? '<span class="mark">' + mark + "</span>" : "") +
+      "</div>";
     }).join("");
+    return '<article class="review-item">' +
+      '<div class="review-head">' +
+        '<span class="q-index">Câu ' + (item.index + 1) + "</span>" +
+        '<span class="badge ' + item.status + '">' + badgeText + "</span>" +
+      "</div>" +
+      '<p class="question-text">' + esc(q.text) + "</p>" +
+      '<div class="options">' + opts + "</div>" +
+      (q.explain ? '<div class="explain-box"><b>Giải thích:</b> ' + esc(q.explain) + "</div>" : "") +
+    "</article>";
+  }
+
+  function reviewListHtml(review) {
+    return (review || []).map(reviewItemHtml).join("");
+  }
+
+  function buildStoredReview(exam, sub) {
+    const qs = exam.questions || [];
+    const answers = Array.isArray(sub.answers) ? sub.answers : [];
+    const qOrder = Array.isArray(sub.question_order) && sub.question_order.length
+      ? sub.question_order
+      : qs.map(function (_, i) { return i; });
+    const optOrders = Array.isArray(sub.option_orders) ? sub.option_orders : [];
+    const review = [];
+    qOrder.forEach(function (origIdx, j) {
+      const q = qs[origIdx];
+      if (!q) return;
+      const baseOrder = (q.options || []).map(function (_, i) { return i; });
+      const order = Array.isArray(optOrders[j]) && optOrders[j].length === baseOrder.length ? optOrders[j] : baseOrder;
+      const raw = answers[j];
+      let chosen = raw === null || raw === undefined ? null : Number(raw);
+      let status;
+      if (chosen === null || isNaN(chosen) || chosen < 0 || chosen >= order.length) {
+        status = "blank";
+        chosen = null;
+      } else if (order[chosen] === q.answer) {
+        status = "ok";
+      } else {
+        status = "bad";
+      }
+      review.push({
+        q: {
+          text: q.text,
+          options: order.map(function (orig) { return q.options[orig]; }),
+          explain: q.explain
+        },
+        answer: order.indexOf(q.answer),
+        chosen: chosen,
+        status: status,
+        index: j
+      });
+    });
+    return review;
+  }
+
+  function showReviewView(title, meta, review, from) {
+    state.reviewFrom = from;
+    $("#rvTitle").textContent = title;
+    $("#rvMeta").textContent = meta;
+    $("#rvList").innerHTML = reviewListHtml(review);
+    showView("review");
+  }
+
+  async function openStudentReview(subId) {
+    const sub = state.mySubmissions.filter(function (s) { return s.id === subId; })[0];
+    if (!sub) return;
+    const ex = oneRel(sub.exam);
+    if (ex && ex.show_answers === false) { showToast("Giáo viên không cho phép xem đáp án của đề này."); return; }
+    try {
+      const r = await sb.from("exams").select("id, title, subject, questions, show_answers").eq("id", sub.exam_id).maybeSingle();
+      if (r.error || !r.data) { showToast("Không tải được đề để xem lại."); return; }
+      if (r.data.show_answers === false) { showToast("Giáo viên không cho phép xem đáp án của đề này."); return; }
+      const review = buildStoredReview(r.data, sub);
+      showReviewView(
+        r.data.title,
+        r.data.subject + " · " + fmtDate(sub.created_at) + " · " + fmtScore(sub.score) + "/10 · đúng " + sub.correct + "/" + sub.total + " câu",
+        review,
+        "history"
+      );
+    } catch (e) {
+      showToast("Lỗi kết nối, vui lòng thử lại.");
+    }
+  }
+
+  function openLocalReview(at) {
+    const rec = localHistory().filter(function (h) { return String(h.at) === String(at); })[0];
+    if (!rec || !rec.answers) return;
+    const exam = SAMPLE_EXAMS.filter(function (e) { return e.id === rec.examId; })[0];
+    if (!exam) { showToast("Không tìm thấy đề."); return; }
+    const review = buildStoredReview(exam, rec);
+    showReviewView(
+      rec.title,
+      rec.subject + " (đề mẫu) · " + fmtDate(rec.at) + " · " + fmtScore(rec.score) + "/10 · đúng " + rec.correct + "/" + rec.total + " câu",
+      review,
+      "history"
+    );
+  }
+
+  function openTeacherReview(subId) {
+    const sub = state.teacherSubs.filter(function (s) { return s.id === subId; })[0];
+    if (!sub) return;
+    const exam = state.myExams.filter(function (e) { return e.id === sub.exam_id; })[0];
+    if (!exam) { showToast("Không tìm thấy đề."); return; }
+    const review = buildStoredReview(exam, sub);
+    const name = safeName(sub.profiles) || "Học sinh";
+    state.viewExam = exam;
+    showReviewView(
+      "Bài làm của " + name,
+      exam.title + " · " + fmtDate(sub.created_at) + " · " + fmtScore(sub.score) + "/10 · đúng " + sub.correct + "/" + sub.total + " câu",
+      review,
+      "submissions"
+    );
   }
 
   // ==================== LỊCH SỬ / BÀI NỘP ====================
@@ -1486,25 +1714,45 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     const rows = state.mySubmissions.map(function (s) {
       const ex = oneRel(s.exam) || findOnlineExam(s.exam_id) || state.myExams.filter(function (e) { return e.id === s.exam_id; })[0];
       return {
+        kind: "online",
+        id: s.id,
         title: ex ? ex.title : "Đề đã xoá",
         subject: ex ? ex.subject : "",
         score: s.score,
         correct: s.correct,
         total: s.total,
         elapsed: s.elapsed,
-        at: s.created_at
+        at: s.created_at,
+        canReview: !!(ex && ex.show_answers !== false)
       };
     }).concat(localHistory().map(function (h) {
-      return { title: h.title, subject: h.subject + " (đề mẫu)", score: h.score, correct: h.correct, total: h.total, elapsed: h.elapsed, at: h.at };
+      return {
+        kind: "local",
+        at: h.at,
+        title: h.title,
+        subject: h.subject + " (đề mẫu)",
+        score: h.score,
+        correct: h.correct,
+        total: h.total,
+        elapsed: h.elapsed,
+        canReview: !!h.answers
+      };
     }));
     rows.sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
 
     $("#historyList").innerHTML = rows.map(function (h) {
       const cls = h.score >= 8 ? "done" : h.score >= 5 ? "mid" : "low";
+      const reviewBtn = h.canReview
+        ? (h.kind === "online"
+            ? '<button class="btn btn-ghost btn-sm" data-review-online="' + esc(h.id) + '">Xem bài</button>'
+            : '<button class="btn btn-ghost btn-sm" data-review-local="' + esc(h.at) + '">Xem bài</button>')
+        : "";
       return '<div class="history-item">' +
         "<div><h3>" + esc(h.title) + "</h3>" +
           '<span class="when">' + esc(h.subject) + " · " + fmtDate(h.at) + " · " + fmtClock(h.elapsed) + " · đúng " + h.correct + "/" + h.total + " câu</span></div>" +
-        '<div class="history-score ' + cls + '">' + fmtScore(h.score) + "<small> /10</small></div>" +
+        '<div class="history-right">' + reviewBtn +
+          '<div class="history-score ' + cls + '">' + fmtScore(h.score) + "<small> /10</small></div>" +
+        "</div>" +
       "</div>";
     }).join("");
     $("#historyEmpty").hidden = rows.length !== 0;
@@ -1522,7 +1770,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       return '<div class="history-item">' +
         "<div><h3>" + esc(name) + "</h3>" +
           '<span class="when">' + fmtDate(s.created_at) + " · làm trong " + fmtClock(s.elapsed) + " · đúng " + s.correct + "/" + s.total + " câu</span></div>" +
-        '<div class="history-score ' + cls + '">' + fmtScore(s.score) + "<small> /10</small></div>" +
+        '<div class="history-right">' +
+          '<button class="btn btn-ghost btn-sm" data-teacher-review="' + esc(s.id) + '">Xem bài</button>' +
+          '<div class="history-score ' + cls + '">' + fmtScore(s.score) + "<small> /10</small></div>" +
+        "</div>" +
       "</div>";
     }).join("");
     $("#submissionEmpty").hidden = subs.length !== 0;
@@ -1582,6 +1833,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $("#edTitle").value = "";
     $("#edSubject").value = SUBJECTS[0];
     $("#edDuration").value = "15";
+    $("#edShuffleQ").checked = false;
+    $("#edShuffleO").checked = false;
+    $("#edShowAnswers").checked = true;
+    $("#edAllowRetry").checked = true;
+    $("#edDue").value = "";
     const box = $("#edQuestions");
     box.innerHTML = "";
     renderSubjectOptions();
@@ -1597,6 +1853,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     const minutes = Number($("#edDuration").value);
     if (!title) return { error: "Vui lòng nhập tên đề." };
     if (!minutes || minutes < 1 || minutes > 180) return { error: "Thời gian phải từ 1 đến 180 phút." };
+    const dueVal = $("#edDue").value;
+    let dueAt = null;
+    if (dueVal) {
+      const d = new Date(dueVal);
+      if (isNaN(d.getTime())) return { error: "Hạn nộp không hợp lệ." };
+      dueAt = d.toISOString();
+    }
 
     const qEls = $$(".ed-q", $("#edQuestions"));
     if (!qEls.length) return { error: "Đề cần có ít nhất 1 câu hỏi." };
@@ -1613,7 +1876,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const explain = el.querySelector(".ed-q-explain").value.trim();
       questions.push({ text: text, options: opts, answer: answer, explain: explain });
     }
-    return { title: title, subject: subject, duration: minutes * 60, questions: questions };
+    return {
+      title: title,
+      subject: subject,
+      duration: minutes * 60,
+      questions: questions,
+      shuffle_questions: $("#edShuffleQ").checked,
+      shuffle_options: $("#edShuffleO").checked,
+      show_answers: $("#edShowAnswers").checked,
+      allow_retry: $("#edAllowRetry").checked,
+      due_at: dueAt
+    };
   }
 
   async function saveExam() {
@@ -1631,6 +1904,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         subject: data.subject,
         duration_seconds: data.duration,
         questions: data.questions,
+        shuffle_questions: data.shuffle_questions,
+        shuffle_options: data.shuffle_options,
+        show_answers: data.show_answers,
+        allow_retry: data.allow_retry,
+        due_at: data.due_at,
         published: true
       }).select("id").single();
       if (ins.error) throw ins.error;
@@ -1740,6 +2018,26 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
     $("#btnSaveExam").addEventListener("click", saveExam);
     $("#btnSubBack").addEventListener("click", function () { renderHome(); showView("home"); });
+
+    // Xem lại bài làm (lịch sử học sinh / bài nộp giáo viên)
+    $("#historyList").addEventListener("click", function (e) {
+      const on = e.target.closest("[data-review-online]");
+      if (on) { openStudentReview(on.dataset.reviewOnline); return; }
+      const loc = e.target.closest("[data-review-local]");
+      if (loc) openLocalReview(loc.dataset.reviewLocal);
+    });
+    $("#submissionList").addEventListener("click", function (e) {
+      const b = e.target.closest("[data-teacher-review]");
+      if (b) openTeacherReview(b.dataset.teacherReview);
+    });
+    $("#btnRvBack").addEventListener("click", function () {
+      if (state.reviewFrom === "submissions" && state.viewExam) {
+        renderTeacherSubmissions(state.viewExam.id);
+      } else {
+        renderHistory();
+        showView("history");
+      }
+    });
 
     // Exam
     $("#btnBackHome").addEventListener("click", function () {
