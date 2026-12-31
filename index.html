@@ -637,6 +637,7 @@ body.special-account .tag { border-color: rgba(251, 191, 36, 0.35); }
         <p id="heroSub"></p>
       </div>
       <div class="hero-card">
+        <div class="hero-stat" id="statSubjectBox" hidden><b id="statSubject">0</b><span>Môn học</span></div>
         <div class="hero-stat"><b id="statDone">0</b><span id="statDoneLabel">Bài đã làm</span></div>
         <div class="hero-stat"><b id="statAvg">—</b><span id="statAvgLabel">Điểm trung bình</span></div>
       </div>
@@ -2111,11 +2112,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (teacher) {
       const subs = state.teacherSubs;
       const count = state.myExams.length;
+      $("#statSubjectBox").hidden = false;
+      $("#statSubject").textContent = String(new Set(state.myExams.map(function (e) { return e.subject || "Khác"; })).size);
       $("#statDoneLabel").textContent = "Đề đã tạo";
       $("#statDone").textContent = String(count);
       $("#statAvgLabel").textContent = "Bài nộp";
       $("#statAvg").textContent = String(subs.length);
     } else {
+      $("#statSubjectBox").hidden = true;
       const scores = state.mySubmissions.map(function (s) { return Number(s.score); });
       $("#statDoneLabel").textContent = "Bài đã làm";
       $("#statDone").textContent = String(state.mySubmissions.length);
