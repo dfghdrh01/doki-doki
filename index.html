@@ -476,6 +476,9 @@ main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 26px 20px 40px; 
   .user-meta { display: none; }
   .nav-link { padding: 8px 10px; font-size: 13px; }
   .user-area { gap: 6px; }
+  .user-avatar { display: none; }
+  .switch-label { display: none; }
+  .role-switch { padding: 8px 10px; }
 }
 @media (max-width: 460px) {
   .ed-settings { grid-template-columns: 1fr; }
@@ -505,6 +508,7 @@ main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 26px 20px 40px; 
       <span class="user-name" id="userName"></span>
       <span class="role-pill" id="userRole"></span>
     </span>
+    <button class="btn btn-ghost btn-sm role-switch" id="btnSwitchRole" type="button" title="Chuyển vai trò">⇄ <span id="switchRoleLabel" class="switch-label">Đổi vai trò</span></button>
     <button class="btn btn-ghost btn-sm" id="btnLogout">Đăng xuất</button>
   </div>
 </header>
@@ -1752,6 +1756,48 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $("#userName").textContent = p.full_name;
     $("#userRole").textContent = p.role === "teacher" ? "Giáo viên" : "Học sinh";
     $("#navHistory").hidden = p.role === "teacher";
+    const switchBtn = $("#btnSwitchRole");
+    if (switchBtn) {
+      const target = p.role === "teacher" ? "Học sinh" : "Giáo viên";
+      switchBtn.title = "Chuyển sang " + target;
+      switchBtn.setAttribute("aria-label", "Chuyển sang " + target);
+    }
+  }
+
+  async function switchRole() {
+    if (!state.user || !state.profile) return;
+    if ($("#view-exam").classList.contains("active") && state.exam) {
+      showToast("Hãy nộp hoặc rời bài làm trước khi đổi vai trò.");
+      return;
+    }
+    const target = isTeacher() ? "student" : "teacher";
+    const targetName = target === "teacher" ? "Giáo viên" : "Học sinh";
+    showModal({
+      icon: "⇄",
+      title: "Chuyển sang " + targetName + "?",
+      text: "Tài khoản của bạn sẽ chuyển vai trò thành <b>" + targetName + "</b>. Đề đã tạo và bài đã nộp vẫn được giữ nguyên; bạn có thể đổi lại bất cứ lúc nào.",
+      cancelText: "Hủy",
+      okText: "Chuyển vai trò",
+      onOk: async function () {
+        try {
+          const res = await sb.from("profiles")
+            .update({ role: target })
+            .eq("id", state.user.id)
+            .select("id, full_name, role")
+            .single();
+          if (res.error) throw res.error;
+          state.profile = res.data || Object.assign({}, state.profile, { role: target });
+          renderUserArea();
+          await loadData();
+          renderHome();
+          showView("home");
+          showToast("Đã chuyển sang " + targetName + ".");
+        } catch (err) {
+          console.error(err);
+          showToast("Không đổi được vai trò: " + ((err && err.message) || "lỗi không rõ"));
+        }
+      }
+    });
   }
 
   async function bootstrap() {
@@ -2704,6 +2750,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       t.addEventListener("click", function () { switchAuthMode(t.dataset.auth); });
     });
     $("#authForm").addEventListener("submit", handleAuthSubmit);
+    const switchBtn = $("#btnSwitchRole");
+    if (switchBtn) switchBtn.addEventListener("click", switchRole);
     $("#btnLogout").addEventListener("click", function () {
       if ($("#view-exam").classList.contains("active") && state.exam) {
         showModal({
