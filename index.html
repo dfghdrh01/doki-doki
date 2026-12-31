@@ -775,6 +775,10 @@ body.special-account .tag { border-color: rgba(251, 191, 36, 0.35); }
             <span>Môn học</span>
             <select id="edSubject"></select>
           </label>
+          <label class="field" id="customSubjectField" hidden>
+            <span>Tên môn học khác</span>
+            <input id="edCustomSubject" type="text" maxlength="60" placeholder="Nhập tên môn học của bạn" />
+          </label>
           <label class="field">
             <span>Thời gian (phút)</span>
             <input id="edDuration" type="number" min="1" max="180" value="15" />
@@ -2693,7 +2697,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function renderSubjectOptions() {
     $("#edSubject").innerHTML = SUBJECTS.map(function (s) {
       return '<option value="' + esc(s) + '">' + esc(s) + "</option>";
-    }).join("");
+    }).join("") + '<option value="__other">Khác</option>';
+    syncCustomSubject();
+  }
+
+  function syncCustomSubject() {
+    const isOther = $("#edSubject").value === "__other";
+    const field = $("#customSubjectField");
+    if (field) field.hidden = !isOther;
+    if (isOther) {
+      const inp = $("#edCustomSubject");
+      if (inp) setTimeout(function () { inp.focus(); }, 30);
+    }
   }
 
   function questionTemplate(idx) {
@@ -2741,6 +2756,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function openEditor() {
     $("#edTitle").value = "";
     $("#edSubject").value = SUBJECTS[0];
+    $("#edCustomSubject").value = "";
     $("#edDuration").value = "15";
     $("#edShuffleQ").checked = false;
     $("#edShuffleO").checked = false;
@@ -2830,7 +2846,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   function collectEditor() {
     const title = $("#edTitle").value.trim();
-    const subject = $("#edSubject").value;
+    let subject = $("#edSubject").value;
+    if (subject === "__other") {
+      subject = ($("#edCustomSubject").value || "").trim();
+      if (!subject) return { error: "Vui lòng nhập tên môn học." };
+    }
     const minutes = Number($("#edDuration").value);
     if (!title) return { error: "Vui lòng nhập tên đề." };
     if (!minutes || minutes < 1 || minutes > 180) return { error: "Thời gian phải từ 1 đến 180 phút." };
@@ -3010,6 +3030,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       renumberQuestions();
     });
     $("#btnSaveExam").addEventListener("click", saveExam);
+    const edSubj = $("#edSubject");
+    if (edSubj) edSubj.addEventListener("change", syncCustomSubject);
     $("#btnSubBack").addEventListener("click", function () { renderHome(); showView("home"); });
 
     // Nhập câu hỏi từ file
