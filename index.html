@@ -1456,7 +1456,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     console.error("Không khởi tạo được Supabase:", e);
   }
 
-  const SUBJECTS = ["Sinh học", "Công nghệ", "Khác"];
+  const SUBJECTS = [
+    "Sức khoẻ môi trường và dịch tễ học",
+    "Pháp luật",
+    "Chính trị",
+    "Sự hình thành bệnh tật và quá trình phục hồi",
+    "Dinh dưỡng – VSATTP"
+  ];
   const LETTERS = "ABCD";
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
