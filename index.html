@@ -2083,6 +2083,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     state.onlineExams.forEach(function (e) {
       if (e.subject && subs.indexOf(e.subject) === -1) subs.push(e.subject);
     });
+    state.myExams.forEach(function (e) {
+      if (e.subject && subs.indexOf(e.subject) === -1) subs.push(e.subject);
+    });
     sel.innerHTML = '<option value="">Tất cả môn học</option>' +
       subs.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + "</option>"; }).join("");
     if (current && subs.indexOf(current) !== -1) sel.value = current;
@@ -2122,13 +2125,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
 
     $("#studentSections").hidden = teacher;
-    $("#studentFilter").hidden = teacher;
+    $("#studentFilter").hidden = false;
+    $("#searchInput").placeholder = teacher
+      ? "Tìm đề theo tên hoặc môn học..."
+      : "Tìm đề theo tên, môn học hoặc giáo viên...";
     $("#teacherBar").hidden = !teacher;
     $("#teacherSection").hidden = !teacher;
 
-    if (teacher) { renderTeacherExams(); return; }
-
     renderSubjects();
+
+    if (teacher) { renderTeacherExams(); return; }
 
     // --- Đề của giáo viên (Supabase) ---
     const search = ($("#searchInput").value || "").trim().toLowerCase();
@@ -2184,8 +2190,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   function renderTeacherExams() {
     const grid = $("#teacherExamGrid");
-    $("#teacherEmpty").hidden = state.myExams.length !== 0;
-    grid.innerHTML = state.myExams.map(function (e) {
+    const search = ($("#searchInput").value || "").trim().toLowerCase();
+    const subject = $("#subjectFilter").value;
+    const visible = state.myExams.filter(function (e) {
+      const okSearch = !search ||
+        (e.title || "").toLowerCase().indexOf(search) !== -1 ||
+        (e.subject || "").toLowerCase().indexOf(search) !== -1;
+      return okSearch && (!subject || e.subject === subject);
+    });
+    $("#teacherEmpty").hidden = visible.length !== 0;
+    $("#teacherEmpty").textContent = state.myExams.length === 0
+      ? 'Bạn chưa tạo đề nào. Bấm "Tạo đề mới" để bắt đầu.'
+      : "Không có đề nào phù hợp với bộ lọc.";
+    grid.innerHTML = visible.map(function (e) {
       const subs = state.teacherSubs.filter(function (s) { return s.exam_id === e.id; });
       const avg = subs.length
         ? fmtScore(subs.reduce(function (a, s) { return a + Number(s.score || 0); }, 0) / subs.length)
