@@ -43,6 +43,9 @@ body {
     linear-gradient(180deg, #4c1d95 0%, #3b1478 60%, #2e0f60 100%);
   background-attachment: fixed;
   min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   color: var(--ink);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -98,7 +101,7 @@ input, select, textarea { font-family: inherit; }
   align-self: flex-start; margin-top: 2px;
 }
 
-main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 60px; }
+main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 26px 20px 40px; flex: 1 0 auto; }
 .view { display: none; }
 .view.active { display: block; }
 
@@ -424,7 +427,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 60px; }
 
 /* ---------- Footer ---------- */
 .site-footer {
-  text-align: center; padding: 6px 16px 30px;
+  margin-top: auto; text-align: center; padding: 16px 16px 26px;
   color: rgba(233, 220, 255, 0.78); font-size: 12.5px; letter-spacing: 0.01em;
 }
 .site-footer a { color: #fff; font-weight: 700; text-decoration: none; border-bottom: 1px dashed rgba(255, 255, 255, 0.45); }
@@ -752,7 +755,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 60px; }
 </div>
 
 <footer class="site-footer">
-  <span>© 2026 doki doki · Made with <span class="heart">♥</span> by <a href="https://github.com/dfghdrh01" target="_blank" rel="noopener">dfghdrh01</a></span>
+  <span>© 2026 doki doki · Made with <span class="heart">♥</span> by <strong>ahntuansobad</strong></span>
 </footer>
 
 <div id="toast" class="toast"></div>
