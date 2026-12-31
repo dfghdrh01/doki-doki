@@ -234,7 +234,7 @@ main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 26px 20px 40px; 
 .exam-meta { color: var(--muted); font-size: 13px; display: flex; gap: 10px; flex-wrap: wrap; }
 .exam-status {
   font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
-  background: var(--warn-soft); color: var(--warn);
+  background: var(--bad-soft); color: var(--bad);
 }
 .exam-status.done { background: var(--ok-soft); color: var(--ok); }
 .exam-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
@@ -472,7 +472,7 @@ body.special-account .question-nav .q-dot.current { background: #fde047; border-
 body.special-account .timer-box { border-color: rgba(251, 191, 36, 0.35); }
 body.special-account .tag { border-color: rgba(251, 191, 36, 0.35); }
 
-.tag.vip, body.special-account .tag.vip { background: linear-gradient(135deg, #f59e0b, #fde047); color: #3a2400 !important; border-color: transparent; font-weight: 800; }
+.tag.vip, body.special-account .tag.vip { background: var(--warn-soft); color: var(--warn) !important; border-color: rgba(251, 191, 36, 0.35); font-weight: 800; }
 .exam-card.vip { border-color: rgba(251, 191, 36, 0.45); box-shadow: 0 6px 22px rgba(251, 191, 36, 0.08); }
 .exam-card.vip:hover { border-color: rgba(251, 191, 36, 0.75); }
 
@@ -2171,7 +2171,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const vipTeacher = isSpecialTeacherExam(e);
       return '<article class="exam-card' + (vipTeacher ? " vip" : "") + '">' +
         '<div class="exam-tags"><span class="tag">' + esc(e.subject) + "</span>" +
-          '<span class="tag grade' + (vipTeacher ? " vip" : "") + '">' + (vipTeacher ? "👑 " : "") + esc(teacherName(e)) + "</span>" + extraTags + status + "</div>" +
+          '<span class="tag grade' + (vipTeacher ? " vip" : "") + '">' + esc(teacherName(e)) + "</span>" + extraTags + status + "</div>" +
         "<h3>" + esc(e.title) + "</h3>" +
         '<p class="desc">Đề do giáo viên giao trên hệ thống' + (e.due_at ? " · Hạn nộp " + fmtDate(e.due_at) : "") + ".</p>" +
         '<div class="exam-foot">' +
