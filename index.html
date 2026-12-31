@@ -161,6 +161,14 @@ main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 26px 20px 40px; 
 .form-msg.error { color: var(--bad); }
 .form-msg.ok { color: var(--ok); }
 
+/* ---------- Guest shared exam ---------- */
+.guest-wrap { max-width: 520px; margin: 26px auto; }
+.guest-card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 28px 24px; box-shadow: var(--shadow); }
+.guest-card h2 { font-size: 24px; margin: 14px 0 6px; letter-spacing: -0.02em; }
+.guest-meta { margin: 0 0 18px; }
+.guest-secondary { margin-top: 10px; }
+.share-link-input { width: 100%; margin: 10px 0 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font-size: 12.5px; text-align: center; }
+
 /* ---------- Home ---------- */
 .hero {
   display: flex; justify-content: space-between; gap: 24px; align-items: center;
@@ -561,6 +569,25 @@ main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 26px 20px 40px; 
           <button class="btn btn-primary btn-block" id="authSubmit" type="submit">Đăng nhập</button>
         </form>
         <p class="auth-hint" id="authHint">Chưa có tài khoản? Chuyển sang tab "Đăng ký".</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- GUEST: EXAM FROM SHARED LINK -->
+  <section id="view-guest" class="view">
+    <div class="guest-wrap">
+      <div class="guest-card">
+        <span class="tag">📎 Đề được chia sẻ</span>
+        <h2 id="guestTitle"></h2>
+        <p id="guestMeta" class="section-sub guest-meta"></p>
+        <label class="field" id="guestNameField">
+          <span>Tên của bạn</span>
+          <input id="guestName" type="text" maxlength="60" placeholder="Để trống sẽ hiện là Ẩn danh" autocomplete="name" />
+        </label>
+        <p id="guestMsg" class="form-msg"></p>
+        <button class="btn btn-primary btn-block" id="btnGuestStart" type="button">Bắt đầu làm bài</button>
+        <button class="btn btn-ghost btn-block guest-secondary" id="btnGuestSwitch" type="button">Đăng nhập tài khoản</button>
+        <p class="auth-hint">Không cần đăng nhập — bài làm sẽ được gửi tới giáo viên.</p>
       </div>
     </div>
   </section>
@@ -1521,7 +1548,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     timerId: null,
     result: null,
     reviewFrom: "history",
-    viewExam: null
+    viewExam: null,
+    sharedExamId: null,
+    guestExam: null,
+    guestMode: ""
   };
 
   // ==================== TIỆN ÍCH ====================
@@ -1600,7 +1630,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function showView(name) {
     $$(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + name); });
     $$(".nav-link").forEach(function (b) { b.classList.toggle("active", b.dataset.view === name); });
-    $("#topnav").hidden = !state.profile || name === "exam";
+    $("#topnav").hidden = !state.profile || name === "exam" || name === "guest";
     window.scrollTo(0, 0);
   }
 
@@ -1752,16 +1782,180 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $("#userArea").hidden = !p;
     $("#topnav").hidden = !p;
     if (!p) return;
+    const anon = !!(state.user && state.user.is_anonymous);
     $("#userAvatar").textContent = initials(p.full_name);
-    $("#userName").textContent = p.full_name;
-    $("#userRole").textContent = p.role === "teacher" ? "Giáo viên" : "Học sinh";
+    $("#userName").textContent = p.full_name || "Ẩn danh";
+    $("#userRole").textContent = anon ? "Khách" : (p.role === "teacher" ? "Giáo viên" : "Học sinh");
     $("#navHistory").hidden = p.role === "teacher";
     const switchBtn = $("#btnSwitchRole");
     if (switchBtn) {
+      switchBtn.hidden = anon;
       const target = p.role === "teacher" ? "Học sinh" : "Giáo viên";
       switchBtn.title = "Chuyển sang " + target;
       switchBtn.setAttribute("aria-label", "Chuyển sang " + target);
     }
+  }
+
+  // ---------- link chia sẻ / copy ----------
+  function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return fallbackCopy(text); });
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+  function shareExam(exam) {
+    if (!exam) return;
+    const url = location.origin + location.pathname + "?exam=" + encodeURIComponent(exam.id);
+    showModal({
+      icon: "🔗",
+      title: "Chia sẻ đề",
+      text: "Ai có link này đều làm bài được, kể cả không cần đăng nhập.<br>" +
+        '<input class="share-link-input" id="shareLinkInput" readonly value="' + esc(url) + '" />',
+      cancelText: "Đóng",
+      okText: "Copy link",
+      onOk: function () {
+        copyToClipboard(url).then(function (ok) {
+          showToast(ok ? "Đã copy link chia sẻ." : "Không copy được — anh có thể bôi đen link để copy.");
+        });
+      }
+    });
+    const input = $("#shareLinkInput");
+    if (input) input.addEventListener("click", function () { input.select(); });
+  }
+
+  // ---------- trang làm bài từ link chia sẻ ----------
+  async function openSharedExam() {
+    const id = state.sharedExamId;
+    state.guestExam = null;
+    showView("loading");
+    let exam = null;
+    if (id) {
+      try {
+        const res = await sb.from("exams")
+          .select("id, title, subject, duration_seconds, questions, published, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, teacher_id, profiles!exams_teacher_id_fkey(full_name)")
+          .eq("id", id)
+          .maybeSingle();
+        if (res.error) throw res.error;
+        exam = res.data;
+      } catch (err) { console.error(err); }
+    }
+    if (!exam || exam.published === false) {
+      state.guestMode = "error";
+      $("#guestTitle").textContent = "Không tìm thấy đề";
+      $("#guestMeta").textContent = "Link không hợp lệ hoặc đề đã bị xoá / chưa được chia sẻ.";
+      $("#guestNameField").hidden = true;
+      $("#btnGuestStart").hidden = true;
+      $("#guestMsg").textContent = "";
+      $("#btnGuestSwitch").textContent = "Về trang chủ";
+      showView("guest");
+      return;
+    }
+
+    if (!isTeacher() && state.user) {
+      try { await loadData(); } catch (e) { console.error(e); }
+    }
+
+    state.guestExam = exam;
+    const parts = [exam.subject, Math.round(examDuration(exam) / 60) + " phút", examQuestions(exam).length + " câu"];
+    const tName = safeName(exam.profiles);
+    if (tName) parts.push("GV: " + tName);
+    $("#guestTitle").textContent = exam.title;
+    $("#guestMeta").textContent = parts.join(" · ");
+    const nameField = $("#guestNameField");
+    const startBtn = $("#btnGuestStart");
+    const switchBtn = $("#btnGuestSwitch");
+    const msg = $("#guestMsg");
+    msg.textContent = "";
+    msg.className = "form-msg";
+    const anon = !!(state.user && state.user.is_anonymous);
+
+    if (isTeacher()) {
+      state.guestMode = "teacher";
+      nameField.hidden = true;
+      startBtn.hidden = true;
+      msg.textContent = "Bạn đang đăng nhập là Giáo viên. Link này dành cho học sinh; bấm nút dưới để đăng xuất và làm bài với tư cách khách.";
+      switchBtn.textContent = "Đăng xuất & làm bài với tư cách khách";
+    } else if (anon) {
+      state.guestMode = "anon";
+      nameField.hidden = false;
+      startBtn.hidden = false;
+      const curName = state.profile && state.profile.full_name && state.profile.full_name !== "Ẩn danh" ? state.profile.full_name : "";
+      $("#guestName").value = curName;
+      msg.textContent = "Bạn đang làm bài với tư cách khách, không cần đăng nhập.";
+      switchBtn.textContent = "Đăng nhập tài khoản";
+    } else {
+      state.guestMode = "student";
+      nameField.hidden = true;
+      startBtn.hidden = false;
+      msg.textContent = "Xin chào " + ((state.profile && state.profile.full_name) || "bạn") + ". Bạn sắp làm bài bằng tài khoản này.";
+      switchBtn.textContent = "Đăng xuất & làm với tư cách khách";
+    }
+    showView("guest");
+  }
+
+  async function guestStart() {
+    const exam = state.guestExam;
+    if (!exam || !state.user || isTeacher()) return;
+    if (state.guestMode === "anon") {
+      const name = ($("#guestName").value || "").trim() || "Ẩn danh";
+      try {
+        const upd = await sb.from("profiles").update({ full_name: name }).eq("id", state.user.id).select("id, full_name, role").single();
+        if (!upd.error && upd.data) state.profile = upd.data;
+        else state.profile = Object.assign({}, state.profile, { full_name: name });
+      } catch (e) {
+        state.profile = Object.assign({}, state.profile, { full_name: name });
+      }
+      renderUserArea();
+    }
+    state.sharedExamId = null;
+    try { if (window.history && history.replaceState) history.replaceState(null, "", location.pathname); } catch (e) {}
+    startExam(exam, "online");
+  }
+
+  async function guestSwitch() {
+    if (state.guestMode === "error") {
+      state.sharedExamId = null;
+      try { if (window.history && history.replaceState) history.replaceState(null, "", location.pathname); } catch (e) {}
+      if (state.profile) {
+        try { await loadData(); } catch (e) {}
+        renderHome();
+        showView("home");
+      } else {
+        switchAuthMode("login");
+        showView("auth");
+      }
+      return;
+    }
+    if (state.guestMode === "anon") {
+      try { sessionStorage.setItem("doki_skip_anon", "1"); } catch (e) {}
+      try { await sb.auth.signOut(); } catch (e) {}
+      state.user = null;
+      state.profile = null;
+      state.guestExam = null;
+      renderUserArea();
+      switchAuthMode("login");
+      showView("auth");
+      return;
+    }
+    // teacher / học sinh đang đăng nhập: đăng xuất rồi tải lại link để làm với tư cách khách
+    try { await sb.auth.signOut(); } catch (e) {}
+    window.location.reload();
   }
 
   async function switchRole() {
@@ -1808,11 +2002,26 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
     showView("loading");
     let user = null;
+    let skipAnon = false;
+    try { skipAnon = sessionStorage.getItem("doki_skip_anon") === "1"; } catch (e) {}
     try {
       const sess = await sb.auth.getSession();
       user = sess.data && sess.data.session ? sess.data.session.user : null;
     } catch (err) {
       console.error(err);
+    }
+    if (!user && state.sharedExamId && !skipAnon) {
+      try {
+        const anon = await sb.auth.signInAnonymously({ options: { data: { full_name: "Ẩn danh", role: "student" } } });
+        if (anon.error || !anon.data || !anon.data.session) throw anon.error || new Error("Không tạo được tài khoản khách");
+        user = anon.data.user;
+      } catch (err) {
+        console.error(err);
+        authMsg("Làm bài ẩn danh chưa được bật trong Supabase. Giáo viên hãy bật Anonymous sign-ins (Authentication → Providers), hoặc đăng nhập tài khoản để làm bài.", "error");
+        switchAuthMode("login");
+        showView("auth");
+        return;
+      }
     }
     if (!user) {
       state.user = null; state.profile = null;
@@ -1821,6 +2030,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       showView("auth");
       return;
     }
+    try { sessionStorage.removeItem("doki_skip_anon"); } catch (e) {}
 
     state.user = user;
     try {
@@ -1835,6 +2045,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       };
     }
     renderUserArea();
+
+    if (state.sharedExamId) {
+      await openSharedExam();
+      return;
+    }
 
     try {
       await loadData();
@@ -2001,6 +2216,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         '<div class="exam-meta">' + subs.length + " bài nộp · điểm TB " + avg + "</div>" +
         '<div class="exam-actions">' +
           '<button class="btn btn-primary btn-sm" data-view-subs="' + esc(e.id) + '">Xem bài nộp (' + subs.length + ")</button>" +
+          '<button class="btn btn-ghost btn-sm" data-share-exam="' + esc(e.id) + '">🔗 Chia sẻ</button>' +
           '<button class="btn btn-ghost btn-sm btn-danger-ghost" data-delete-exam="' + esc(e.id) + '">Xoá đề</button>' +
         "</div>" +
       "</article>";
@@ -2804,8 +3020,24 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $("#teacherExamGrid").addEventListener("click", function (e) {
       const del = e.target.closest("[data-delete-exam]");
       if (del) { deleteExam(del.dataset.deleteExam); return; }
+      const share = e.target.closest("[data-share-exam]");
+      if (share) {
+        const exam = state.myExams.filter(function (x) { return x.id === share.dataset.shareExam; })[0];
+        shareExam(exam);
+        return;
+      }
       const subs = e.target.closest("[data-view-subs]");
       if (subs) { renderTeacherSubmissions(subs.dataset.viewSubs); }
+    });
+
+    // Trang đề chia sẻ cho khách
+    const guestStartBtn = $("#btnGuestStart");
+    if (guestStartBtn) guestStartBtn.addEventListener("click", guestStart);
+    const guestSwitchBtn = $("#btnGuestSwitch");
+    if (guestSwitchBtn) guestSwitchBtn.addEventListener("click", guestSwitch);
+    const guestNameInput = $("#guestName");
+    if (guestNameInput) guestNameInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); guestStart(); }
     });
 
     // Editor
@@ -2933,6 +3165,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       }
     });
   }
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const shared = params.get("exam");
+    if (shared) state.sharedExamId = shared;
+  } catch (e) {}
   renderSubjects();
   bootstrap();
 })();
