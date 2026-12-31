@@ -1993,6 +1993,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   // ==================== TRANG CHỦ ====================
   function renderSubjects() {
     const sel = $("#subjectFilter");
+    const current = sel.value;
     const subs = [];
     SUBJECTS.forEach(function (s) { if (subs.indexOf(s) === -1) subs.push(s); });
     state.onlineExams.forEach(function (e) {
@@ -2000,6 +2001,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
     sel.innerHTML = '<option value="">Tất cả môn học</option>' +
       subs.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + "</option>"; }).join("");
+    if (current && subs.indexOf(current) !== -1) sel.value = current;
   }
 
   function renderHome() {
