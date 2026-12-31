@@ -422,6 +422,15 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 60px; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes popIn { from { transform: scale(0.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
+/* ---------- Footer ---------- */
+.site-footer {
+  text-align: center; padding: 6px 16px 30px;
+  color: rgba(233, 220, 255, 0.78); font-size: 12.5px; letter-spacing: 0.01em;
+}
+.site-footer a { color: #fff; font-weight: 700; text-decoration: none; border-bottom: 1px dashed rgba(255, 255, 255, 0.45); }
+.site-footer a:hover { border-bottom-style: solid; }
+.site-footer .heart { color: #f9a8d4; }
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 28px; translate: -50% 16px;
@@ -741,6 +750,10 @@ main { max-width: 1080px; margin: 0 auto; padding: 26px 20px 60px; }
     </div>
   </div>
 </div>
+
+<footer class="site-footer">
+  <span>© 2026 doki doki · Made with <span class="heart">♥</span> by <a href="https://github.com/dfghdrh01" target="_blank" rel="noopener">dfghdrh01</a></span>
+</footer>
 
 <div id="toast" class="toast"></div>
 
