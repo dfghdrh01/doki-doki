@@ -37,6 +37,19 @@ create table if not exists public.submissions (
   created_at timestamptz not null default now()
 );
 
+-- Cài đặt đề (đảo câu/đáp án, xem đáp án, làm lại, hạn nộp)
+alter table public.exams
+  add column if not exists shuffle_questions boolean not null default false,
+  add column if not exists shuffle_options boolean not null default false,
+  add column if not exists show_answers boolean default true,
+  add column if not exists allow_retry boolean default true,
+  add column if not exists due_at timestamptz;
+
+-- Lưu thứ tự câu/đáp án đã đảo của từng bài nộp để xem lại bài làm
+alter table public.submissions
+  add column if not exists question_order jsonb not null default '[]'::jsonb,
+  add column if not exists option_orders jsonb not null default '[]'::jsonb;
+
 create index if not exists exams_teacher_idx on public.exams (teacher_id);
 create index if not exists submissions_exam_idx on public.submissions (exam_id);
 create index if not exists submissions_student_idx on public.submissions (student_id);
@@ -151,5 +164,17 @@ create policy "submissions_insert_student"
     and exists (
       select 1 from public.profiles p
       where p.id = auth.uid() and p.role = 'student'
+    )
+    and exists (
+      select 1 from public.exams e
+      where e.id = submissions.exam_id
+        and e.published = true
+        and (
+          coalesce(e.allow_retry, true) = true
+          or not exists (
+            select 1 from public.submissions s2
+            where s2.exam_id = e.id and s2.student_id = auth.uid()
+          )
+        )
     )
   );
