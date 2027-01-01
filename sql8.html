@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi" translate="no">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="google" content="notranslate" />
+<title>doki doki — Copy SQL</title>
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f5f3fb;color:#1c2430;margin:0;padding:20px;line-height:1.5}
+  .wrap{max-width:860px;margin:0 auto}
+  h1{font-size:20px;letter-spacing:-.02em}
+  p{color:#64748b;font-size:14px}
+  button{display:inline-block;margin:8px 0 16px;padding:13px 20px;border:0;border-radius:12px;background:#7c3aed;color:#fff;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 6px 16px rgba(124,58,237,.3)}
+  button.copied{background:#16a34a}
+  pre{background:#fff;border:1px solid #e6e2f0;border-radius:14px;padding:16px;overflow:auto;font-size:12px;line-height:1.5;white-space:pre;max-height:70vh}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SQL tạo bảng cho doki doki</h1>
+  <p>Bấm nút <b>Copy toàn bộ SQL</b> bên dưới (không cần bôi đen), sau đó mở Supabase → SQL Editor → New query → dán → Run.</p>
+  <button id="copyBtn" type="button">📋 Copy toàn bộ SQL</button>
+  <pre id="view" class="notranslate" translate="no" xml:lang="en"></pre>
+</div>
+<script type="text/plain" id="sql-src" translate="no" class="notranslate">
+-- doki doki: hàm lấy tiến trình học tập (tổng + từng môn)
+drop function if exists public.get_learning_progress();
+create or replace function public.get_learning_progress()
+returns table(
+  student_id uuid,
+  full_name text,
+  subject text,
+  done_exams bigint,
+  subject_total bigint,
+  overall_done bigint,
+  overall_total bigint
+)
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  with pub as (
+    select id, coalesce(nullif(subject, ''), 'Khác') as subject
+    from public.exams where published = true
+  ),
+  tot as (select subject, count(*)::bigint as total from pub group by subject),
+  all_tot as (select count(*)::bigint as total from pub),
+  stu as (select distinct student_id from public.submissions s join pub e on e.id = s.exam_id),
+  done as (
+    select s.student_id, e.subject, count(distinct s.exam_id)::bigint as done
+    from public.submissions s join pub e on e.id = s.exam_id
+    group by s.student_id, e.subject
+  ),
+  overall as (
+    select s.student_id, count(distinct s.exam_id)::bigint as done
+    from public.submissions s join pub e on e.id = s.exam_id
+    group by s.student_id
+  )
+  select stu.student_id,
+         coalesce(p.full_name, 'Học sinh') as full_name,
+         t.subject,
+         coalesce(d.done, 0) as done_exams,
+         t.total as subject_total,
+         o.done as overall_done,
+         at.total as overall_total
+  from stu
+  cross join tot t
+  cross join all_tot at
+  join overall o on o.student_id = stu.student_id
+  left join done d on d.student_id = stu.student_id and d.subject = t.subject
+  left join public.profiles p on p.id = stu.student_id;
+$$;
+revoke all on function public.get_learning_progress() from public;
+grant execute on function public.get_learning_progress() to anon, authenticated;
+</script>
+<script>
+(function(){
+  var sqlEl = document.getElementById("sql-src");
+  var view = document.getElementById("view");
+  var btn = document.getElementById("copyBtn");
+  var sql = sqlEl.textContent.replace(/^\n+/, "").replace(/\s+$/, "");
+  view.textContent = sql;
+  function fallbackCopy(){
+    var ta = document.createElement("textarea");
+    ta.value = sql;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, sql.length);
+    try { document.execCommand("copy"); } catch(e) {}
+    document.body.removeChild(ta);
+  }
+  btn.addEventListener("click", function(){
+    var ok = function(){ btn.textContent = "✓ Đã copy! Dán vào SQL Editor và bấm Run"; btn.classList.add("copied"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(sql).then(ok).catch(function(){ fallbackCopy(); ok(); });
+    } else { fallbackCopy(); ok(); }
+  });
+})();
+</script>
+</body>
+</html>
