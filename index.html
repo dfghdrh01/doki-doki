@@ -408,6 +408,26 @@ main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 26px 20px 40px; 
 .explain-box { margin-top: 12px; background: rgba(10, 4, 30, 0.28); border-left: 3px solid #a78bfa; border-radius: 10px; padding: 11px 14px; font-size: 13.5px; color: rgba(233, 220, 255, 0.9); }
 .explain-box b { color: #fff; }
 
+/* ---------- Ranking ---------- */
+.rank-tabs { display: inline-flex; gap: 4px; background: rgba(10, 4, 30, 0.4); padding: 4px; border-radius: 12px; margin-bottom: 10px; }
+.rank-tab { border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: 13.5px; padding: 8px 14px; border-radius: 9px; }
+.rank-tab.active { background: #e9dcff; color: #2a1056; }
+body.special-account .rank-tab.active { background: #fde047; color: #3a2400; }
+.rank-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.rank-item { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.rank-item.me { border-color: #e9dcff; box-shadow: 0 0 0 2px rgba(233, 220, 255, 0.18); }
+body.special-account .rank-item.me { border-color: #fde047; box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.2); }
+.rank-pos { width: 40px; flex: none; text-align: center; font-weight: 800; font-size: 18px; color: var(--muted); }
+.rank-item.top1 .rank-pos { font-size: 24px; }
+.rank-avatar { width: 40px; height: 40px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12.5px; background: rgba(196, 181, 253, 0.18); border: 1px solid rgba(196, 181, 253, 0.4); color: #f3ecff; }
+.rank-main { flex: 1; min-width: 0; }
+.rank-main b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-main span { font-size: 12.5px; color: var(--muted); }
+.rank-metric { text-align: right; flex: none; }
+.rank-metric b { display: block; font-size: 18px; letter-spacing: -0.02em; }
+.rank-metric span { font-size: 11.5px; color: var(--muted); }
+.rank-note { margin: 14px 2px 0; font-size: 12px; color: var(--muted); text-align: center; }
+
 /* ---------- History ---------- */
 .history-list { display: flex; flex-direction: column; gap: 12px; }
 .history-item {
@@ -602,6 +622,7 @@ body.special-account .contact-sheet-card { background: #1f1608; border-color: rg
   <nav class="topnav" id="topnav" hidden>
     <button class="nav-link active" data-view="home">Trang chủ</button>
     <button class="nav-link" data-view="history" id="navHistory">Lịch sử</button>
+    <button class="nav-link" data-view="ranking" id="navRanking">Xếp hạng</button>
   </nav>
   <div class="user-area" id="userArea" hidden>
     <span class="user-avatar" id="userAvatar">?</span>
@@ -803,6 +824,19 @@ body.special-account .contact-sheet-card { background: #1f1608; border-color: rg
     <h2 class="page-title">Lịch sử làm bài</h2>
     <div id="historyList" class="history-list"></div>
     <p id="historyEmpty" class="empty" hidden>Chưa có bài nào được làm.</p>
+  </section>
+
+  <!-- RANKING -->
+  <section id="view-ranking" class="view">
+    <h2 class="page-title">🏆 Bảng xếp hạng học sinh</h2>
+    <div class="rank-tabs">
+      <button class="rank-tab active" data-rank="score">Điểm trung bình</button>
+      <button class="rank-tab" data-rank="count">Số bài đã làm</button>
+    </div>
+    <p class="section-sub" id="rankSub"></p>
+    <div id="rankList" class="rank-list"></div>
+    <p id="rankEmpty" class="empty" hidden>Chưa có học sinh nào làm bài.</p>
+    <p class="rank-note">Xếp hạng tính theo kết quả các bài học sinh đã nộp trên hệ thống.</p>
   </section>
 
   <!-- REVIEW FROM HISTORY / TEACHER -->
@@ -1624,6 +1658,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     result: null,
     reviewFrom: "history",
     viewExam: null,
+    rankingMode: "score",
+    rankingRows: [],
     sharedExamId: null,
     guestExam: null,
     guestMode: ""
@@ -1859,6 +1895,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       ? (p.role === "teacher" ? "👑 Giáo viên đặc biệt" : "👑 Tài khoản đặc biệt")
       : (p.role === "teacher" ? "Giáo viên" : "Học sinh"));
     $("#navHistory").hidden = p.role === "teacher";
+    const rankNav = $("#navRanking");
+    if (rankNav) rankNav.hidden = p.role === "teacher";
     const switchBtn = $("#btnSwitchRole");
     if (switchBtn) {
       switchBtn.hidden = anon;
@@ -2779,6 +2817,70 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     showView("submissions");
   }
 
+  // ==================== XẾP HẠNG HỌC SINH ====================
+  async function loadRanking() {
+    try {
+      const r = await sb.rpc("get_student_ranking");
+      if (r.error) throw r.error;
+      state.rankingRows = (r.data || []).map(function (row) {
+        return {
+          id: row.student_id,
+          name: row.full_name || "Học sinh",
+          count: Number(row.attempts || 0),
+          avg: Number(row.avg_score || 0)
+        };
+      });
+    } catch (err) {
+      console.error(err);
+      state.rankingRows = [];
+    }
+  }
+
+  function renderRanking() {
+    const mode = state.rankingMode;
+    const me = state.user ? state.user.id : null;
+    const rows = state.rankingRows.slice().sort(function (a, b) {
+      if (mode === "count") {
+        if (b.count !== a.count) return b.count - a.count;
+        return b.avg - a.avg;
+      }
+      if (b.avg !== a.avg) return b.avg - a.avg;
+      if (b.count !== a.count) return b.count - a.count;
+      return String(a.name).localeCompare(String(b.name));
+    });
+    $("#rankSub").textContent = mode === "count"
+      ? "Xếp theo số bài đã nộp (nhiều nhất đứng đầu)"
+      : "Xếp theo điểm trung bình các bài đã nộp";
+    $$(".rank-tab").forEach(function (t) { t.classList.toggle("active", t.dataset.rank === mode); });
+
+    const list = $("#rankList");
+    $("#rankEmpty").hidden = rows.length !== 0;
+    if (!rows.length) { list.innerHTML = ""; return; }
+    const medals = ["🥇", "🥈", "🥉"];
+    list.innerHTML = rows.map(function (r, i) {
+      const pos = i < 3 ? medals[i] : (i + 1);
+      const isMe = me && r.id === me;
+      const metric = mode === "count"
+        ? '<b>' + r.count + "</b><span>bài</span>"
+        : '<b>' + fmtScore(r.avg) + "</b><span>điểm TB</span>";
+      const sub = mode === "count"
+        ? "Điểm TB " + fmtScore(r.avg)
+        : r.count + " bài đã làm";
+      return '<div class="rank-item' + (i < 3 ? " top" + (i + 1) : "") + (isMe ? " me" : "") + '">' +
+        '<span class="rank-pos">' + pos + "</span>" +
+        '<span class="rank-avatar">' + esc(initials(r.name)) + "</span>" +
+        '<span class="rank-main"><b>' + esc(r.name) + (isMe ? " (bạn)" : "") + "</b><span>" + sub + "</span></span>" +
+        '<span class="rank-metric">' + metric + "</span>" +
+      "</div>";
+    }).join("");
+  }
+
+  async function openRanking() {
+    await loadRanking();
+    renderRanking();
+    showView("ranking");
+  }
+
   // ==================== GIÁO VIÊN: TẠO ĐỀ ====================
   function renderSubjectOptions() {
     $("#edSubject").innerHTML = SUBJECTS.map(function (s) {
@@ -3061,10 +3163,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           showView("history");
           $("#historyList").innerHTML = '<p class="empty">Đang tải...</p>';
           loadData().then(renderHistory).catch(renderHistory);
+        } else if (btn.dataset.view === "ranking") {
+          showView("ranking");
+          $("#rankList").innerHTML = '<p class="empty">Đang tải...</p>';
+          openRanking();
         } else {
           showView("home");
           loadData().then(renderHome).catch(renderHome);
         }
+      });
+    });
+
+    $$(".rank-tab").forEach(function (t) {
+      t.addEventListener("click", function () {
+        state.rankingMode = t.dataset.rank === "count" ? "count" : "score";
+        renderRanking();
       });
     });
 
