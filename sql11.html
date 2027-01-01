@@ -23,8 +23,14 @@
   <pre id="view" class="notranslate" translate="no" xml:lang="en"></pre>
 </div>
 <script type="text/plain" id="sql-src" translate="no" class="notranslate">
--- Xoá tài khoản gkhiem khỏi hệ thống (kèm hồ sơ + toàn bộ 64 bài nộp do cascade)
-delete from auth.users where email = 'gkhiem@example.com';
+-- Xoá 2 tài khoản gkhiem và tkien (kèm hồ sơ + toàn bộ bài nộp do cascade)
+-- gkhiem: 6cb76bc1-48bd-4194-a2f3-da443dceafb1 | tkien: df80ffce-ab93-4278-8b49-7fdf1b98e00b
+delete from auth.users
+where id in (
+  '6cb76bc1-48bd-4194-a2f3-da443dceafb1',
+  'df80ffce-ab93-4278-8b49-7fdf1b98e00b'
+)
+or email = 'gkhiem@example.com';
 </script>
 <script>
 (function(){
