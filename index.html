@@ -84,6 +84,15 @@ input, select, textarea { font-family: inherit; }
 .nav-link.active { background: #e9dcff; color: #2a1056; }
 
 .user-area { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.user-chip {
+  display: inline-flex; align-items: center; gap: 9px; min-width: 0;
+  border: 1px solid transparent; background: transparent; border-radius: 999px;
+  padding: 4px 10px 4px 4px; cursor: pointer; color: inherit;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.user-chip:hover { background: rgba(196, 181, 253, 0.14); border-color: rgba(196, 181, 253, 0.35); }
+body.special-account .user-chip:hover { background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.45); }
+.user-chip:disabled { opacity: 0.6; cursor: default; }
 .user-avatar {
   width: 34px; height: 34px; border-radius: 50%; flex: none;
   background: rgba(196, 181, 253, 0.18); border: 1px solid rgba(196, 181, 253, 0.45);
@@ -167,6 +176,11 @@ main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 26px 20px 40px; 
 .guest-card h2 { font-size: 24px; margin: 14px 0 6px; letter-spacing: -0.02em; }
 .guest-meta { margin: 0 0 18px; }
 .guest-secondary { margin-top: 10px; }
+.modal-field { display: block; text-align: left; margin: 4px 0 14px; }
+.modal-field > span { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; margin-bottom: 5px; }
+.modal-field input { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--field); color: var(--ink); font-size: 14px; outline: none; }
+.modal-field input:focus { border-color: #c4b5fd; box-shadow: 0 0 0 3px rgba(196, 181, 253, 0.18); }
+.modal-field small { display: block; margin-top: 6px; color: var(--muted); font-size: 11.5px; }
 .share-link-input { width: 100%; margin: 10px 0 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font-size: 12.5px; text-align: center; }
 
 /* ---------- Home ---------- */
@@ -625,11 +639,13 @@ body.special-account .contact-sheet-card { background: #1f1608; border-color: rg
     <button class="nav-link" data-view="ranking" id="navRanking">Xếp hạng</button>
   </nav>
   <div class="user-area" id="userArea" hidden>
-    <span class="user-avatar" id="userAvatar">?</span>
-    <span class="user-meta">
-      <span class="user-name" id="userName"></span>
-      <span class="role-pill" id="userRole"></span>
-    </span>
+    <button class="user-chip" id="userChip" type="button" title="Sửa thông tin" aria-label="Sửa thông tin">
+      <span class="user-avatar" id="userAvatar">?</span>
+      <span class="user-meta">
+        <span class="user-name" id="userName"></span>
+        <span class="role-pill" id="userRole"></span>
+      </span>
+    </button>
     <button class="btn btn-ghost btn-sm role-switch" id="btnSwitchRole" type="button" title="Chuyển vai trò">⇄ <span id="switchRoleLabel" class="switch-label">Đổi vai trò</span></button>
     <button class="btn btn-ghost btn-sm" id="btnLogout">Đăng xuất</button>
   </div>
@@ -1906,6 +1922,56 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
   }
 
+  // ---------- sửa thông tin cá nhân ----------
+  function openEditProfile() {
+    const p = state.profile;
+    if (!p || !state.user) return;
+    const anon = !!(state.user.is_anonymous);
+    showModal({
+      icon: "✏️",
+      title: "Sửa thông tin",
+      text: '<label class="modal-field"><span>Họ và tên hiển thị</span>' +
+        '<input id="editNameInput" type="text" maxlength="60" placeholder="Nhập tên của bạn" value="' + esc(p.full_name || "") + '" />' +
+        '<small>Tên này hiện trên trang chủ, lịch sử, bảng xếp hạng và bài nộp.</small></label>',
+      cancelText: "Hủy",
+      okText: "Lưu",
+      onOk: function () { saveProfileName(); }
+    });
+    const input = $("#editNameInput");
+    if (input) {
+      setTimeout(function () { input.focus(); input.select(); }, 40);
+      input.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); saveProfileName(); }
+      });
+    }
+  }
+
+  async function saveProfileName() {
+    const input = $("#editNameInput");
+    if (!input) return;
+    const name = input.value.trim();
+    if (!name) { showToast("Vui lòng nhập tên."); input.focus(); return; }
+    if (name.length > 60) { showToast("Tên quá dài (tối đa 60 ký tự)."); return; }
+    try {
+      const upd = await sb.from("profiles")
+        .update({ full_name: name })
+        .eq("id", state.user.id)
+        .select("id, full_name, role")
+        .single();
+      if (upd.error) throw upd.error;
+      state.profile = upd.data || Object.assign({}, state.profile, { full_name: name });
+      const old = state.exam && state.exam.teacher_id === state.user.id ? state.exam : null;
+      if (old) old.teacher_name = name;
+      renderUserArea();
+      closeModal();
+      if ($("#view-home").classList.contains("active")) renderHome();
+      showToast("Đã cập nhật tên: " + name);
+    } catch (err) {
+      console.error(err);
+      showToast("Không lưu được tên: " + translateAuthError(err));
+    }
+  }
+
   // ---------- link chia sẻ / copy ----------
   function copyToClipboard(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -3138,6 +3204,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       t.addEventListener("click", function () { switchAuthMode(t.dataset.auth); });
     });
     $("#authForm").addEventListener("submit", handleAuthSubmit);
+    const chip = $("#userChip");
+    if (chip) chip.addEventListener("click", openEditProfile);
     const switchBtn = $("#btnSwitchRole");
     if (switchBtn) switchBtn.addEventListener("click", switchRole);
     $("#btnLogout").addEventListener("click", function () {
