@@ -441,6 +441,23 @@ main { width: 100%; max-width: 1080px; margin: 0 auto; padding: 26px 20px 40px; 
 .explain-box { margin-top: 12px; background: rgba(10, 4, 30, 0.28); border-left: 3px solid #a78bfa; border-radius: 10px; padding: 11px 14px; font-size: 13.5px; color: rgba(233, 220, 255, 0.9); }
 .explain-box b { color: #fff; }
 
+/* ---------- All submissions ---------- */
+.subs-tools { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
+.subs-tools input, .subs-tools select {
+  padding: 11px 13px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card-2); color: var(--ink); font-size: 14px; outline: none; min-width: 140px;
+}
+.subs-tools input { flex: 1; min-width: 200px; }
+.subs-tools input:focus, .subs-tools select:focus { border-color: #c4b5fd; box-shadow: 0 0 0 3px rgba(196, 181, 253, 0.16); }
+.subs-tools input::placeholder { color: rgba(196, 181, 253, 0.55); }
+.subs-tools select option { background: #2a1056; color: #fff; }
+body.special-account .subs-tools input:focus, body.special-account .subs-tools select:focus { border-color: #fbbf24; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.16); }
+.subs-item { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; flex-wrap: wrap; }
+.subs-item .subs-who { flex: 1; min-width: 180px; }
+.subs-item h3 { margin: 0 0 2px; font-size: 15px; }
+.subs-item .subs-exam { font-size: 12.5px; color: #c4b5fd; font-weight: 600; }
+body.special-account .subs-item .subs-exam { color: #fde68a; }
+
 /* ---------- Ranking ---------- */
 .rank-tabs { display: inline-flex; gap: 4px; background: rgba(10, 4, 30, 0.4); padding: 4px; border-radius: 12px; margin-bottom: 10px; }
 .rank-tab { border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: 13.5px; padding: 8px 14px; border-radius: 9px; }
@@ -777,6 +794,7 @@ body.special-account .sidebar-link.active { background: #fde047; color: #3a2400;
     <button class="sidebar-link active" data-view="home" id="sbHome"><span class="sb-ico">🏠</span><span>Trang chủ</span></button>
     <button class="sidebar-link" data-view="history" id="sbHistory"><span class="sb-ico">🕘</span><span>Lịch sử</span></button>
     <button class="sidebar-link" data-view="ranking" id="sbRanking"><span class="sb-ico">🏆</span><span>Xếp hạng</span></button>
+    <button class="sidebar-link" data-view="allsubs" id="sbAllSubs"><span class="sb-ico">📥</span><span>Bài đã nộp</span></button>
   </nav>
   <div class="sidebar-sep"></div>
   <nav class="sidebar-nav">
@@ -976,6 +994,25 @@ body.special-account .sidebar-link.active { background: #fde047; color: #3a2400;
     <h2 class="page-title">Lịch sử làm bài</h2>
     <div id="historyList" class="history-list"></div>
     <p id="historyEmpty" class="empty" hidden>Chưa có bài nào được làm.</p>
+  </section>
+
+  <!-- ALL SUBMISSIONS (teacher) -->
+  <section id="view-allsubs" class="view">
+    <h2 class="page-title">📥 Bài học sinh đã nộp</h2>
+    <div class="subs-tools">
+      <input id="subsSearch" type="search" placeholder="Tìm theo tên học sinh hoặc tên đề..." />
+      <select id="subsExamFilter"><option value="">Tất cả đề</option></select>
+      <select id="subsSort">
+        <option value="new">Mới nhất trước</option>
+        <option value="old">Cũ nhất trước</option>
+        <option value="high">Điểm cao trước</option>
+        <option value="low">Điểm thấp trước</option>
+        <option value="name">Tên học sinh A→Z</option>
+      </select>
+    </div>
+    <p class="section-sub" id="subsMeta"></p>
+    <div id="allSubsList" class="history-list"></div>
+    <p id="allSubsEmpty" class="empty" hidden>Chưa có học sinh nào nộp bài.</p>
   </section>
 
   <!-- RANKING -->
@@ -1813,6 +1850,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     rankingMode: "score",
     rankingRows: [],
     avatarMap: {},
+    subsSort: "new",
+    subsSearch: "",
+    subsExam: "",
     sharedExamId: null,
     guestExam: null,
     guestMode: ""
@@ -2114,6 +2154,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (sbHistory) sbHistory.hidden = p.role === "teacher";
     const sbRanking = $("#sbRanking");
     if (sbRanking) sbRanking.hidden = p.role === "teacher";
+    const sbAllSubs = $("#sbAllSubs");
+    if (sbAllSubs) sbAllSubs.hidden = p.role !== "teacher";
   }
 
   function openSidebar() {
@@ -3270,6 +3312,85 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     showView("submissions");
   }
 
+  // ==================== TẤT CẢ BÀI NỘP (GIÁO VIÊN) ====================
+  function renderAllSubs() {
+    const examMap = {};
+    state.myExams.forEach(function (e) { examMap[e.id] = e; });
+    // nạp bộ lọc đề
+    const sel = $("#subsExamFilter");
+    if (sel) {
+      const cur = state.subsExam;
+      const opts = ['<option value="">Tất cả đề</option>'];
+      state.myExams.forEach(function (e) {
+        opts.push('<option value="' + esc(e.id) + '">' + esc(e.title) + "</option>");
+      });
+      sel.innerHTML = opts.join("");
+      if (cur && examMap[cur]) sel.value = cur; else state.subsExam = "";
+    }
+    const search = (state.subsSearch || "").trim().toLowerCase();
+    const rows = state.teacherSubs.filter(function (s) {
+      const ex = examMap[s.exam_id];
+      const name = safeName(s.profiles) || "Học sinh";
+      if (state.subsExam && s.exam_id !== state.subsExam) return false;
+      if (search && (name + " " + (ex ? ex.title : "")).toLowerCase().indexOf(search) === -1) return false;
+      return true;
+    }).map(function (s) {
+      const ex = examMap[s.exam_id];
+      return {
+        id: s.id,
+        student: safeName(s.profiles) || "Học sinh",
+        examTitle: ex ? ex.title : "Đề đã xoá",
+        examId: s.exam_id,
+        score: Number(s.score || 0),
+        at: s.created_at,
+        elapsed: s.elapsed,
+        correct: s.correct,
+        total: s.total
+      };
+    });
+    const sort = state.subsSort || "new";
+    rows.sort(function (a, b) {
+      if (sort === "old") return new Date(a.at) - new Date(b.at);
+      if (sort === "high") return b.score - a.score || new Date(b.at) - new Date(a.at);
+      if (sort === "low") return a.score - b.score || new Date(b.at) - new Date(a.at);
+      if (sort === "name") return a.student.localeCompare(b.student, "vi");
+      return new Date(b.at) - new Date(a.at);
+    });
+    const meta = $("#subsMeta");
+    if (meta) {
+      meta.textContent = rows.length + " bài nộp"
+        + (state.subsExam || search ? " (đã lọc từ " + state.teacherSubs.length + ")" : "")
+        + " · " + state.myExams.length + " đề";
+    }
+    const list = $("#allSubsList");
+    list.innerHTML = rows.map(function (r) {
+      const cls = r.score >= 8 ? "done" : r.score >= 5 ? "mid" : "low";
+      return '<div class="subs-item">' +
+        '<div class="subs-who">' +
+          "<h3>" + esc(r.student) + "</h3>" +
+          '<span class="subs-exam">' + esc(r.examTitle) + "</span>" +
+          '<div class="when">' + fmtDate(r.at) + " · làm trong " + fmtClock(r.elapsed) + " · đúng " + r.correct + "/" + r.total + " câu</div>" +
+        "</div>" +
+        '<button class="btn btn-ghost btn-sm" data-teacher-review="' + esc(r.id) + '">Xem bài</button>' +
+        '<div class="history-score ' + cls + '">' + fmtScore(r.score) + "<small> /10</small></div>" +
+      "</div>";
+    }).join("");
+    const empty = $("#allSubsEmpty");
+    if (empty) {
+      empty.hidden = rows.length !== 0;
+      empty.textContent = state.teacherSubs.length === 0
+        ? "Chưa có học sinh nào nộp bài."
+        : "Không có bài nộp nào phù hợp với bộ lọc.";
+    }
+  }
+
+  async function openAllSubs() {
+    showView("allsubs");
+    $("#allSubsList").innerHTML = '<p class="empty">Đang tải...</p>';
+    try { await loadData(); } catch (e) { console.error(e); }
+    renderAllSubs();
+  }
+
   // ==================== XẾP HẠNG HỌC SINH ====================
   async function loadAvatarMap() {
     try {
@@ -3627,6 +3748,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           showView("ranking");
           $("#rankList").innerHTML = '<p class="empty">Đang tải...</p>';
           openRanking();
+        } else if (view === "allsubs") {
+          openAllSubs();
         } else {
           showView("home");
           loadData().then(renderHome).catch(renderHome);
@@ -3683,6 +3806,27 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         state.rankingMode = t.dataset.rank === "count" ? "count" : "score";
         renderRanking();
       });
+    });
+
+    const subsSearch = $("#subsSearch");
+    if (subsSearch) subsSearch.addEventListener("input", function () {
+      state.subsSearch = subsSearch.value;
+      renderAllSubs();
+    });
+    const subsExam = $("#subsExamFilter");
+    if (subsExam) subsExam.addEventListener("change", function () {
+      state.subsExam = subsExam.value;
+      renderAllSubs();
+    });
+    const subsSort = $("#subsSort");
+    if (subsSort) subsSort.addEventListener("change", function () {
+      state.subsSort = subsSort.value;
+      renderAllSubs();
+    });
+    const allSubsList = $("#allSubsList");
+    if (allSubsList) allSubsList.addEventListener("click", function (e) {
+      const b = e.target.closest("[data-teacher-review]");
+      if (b) { state.reviewFrom = "allsubs"; openTeacherReview(b.dataset.teacherReview); }
     });
 
     // Home filters
@@ -3770,6 +3914,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $("#btnRvBack").addEventListener("click", function () {
       if (state.reviewFrom === "submissions" && state.viewExam) {
         renderTeacherSubmissions(state.viewExam.id);
+      } else if (state.reviewFrom === "allsubs") {
+        renderAllSubs();
+        showView("allsubs");
       } else {
         renderHistory();
         showView("history");
