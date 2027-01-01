@@ -1867,6 +1867,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     rankingRows: [],
     progressRows: [],
     progressError: "",
+    finishing: false,
     avatarMap: {},
     subsSort: "new",
     subsSearch: "",
@@ -2032,7 +2033,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           return;
         }
         showToast("Tạo tài khoản thành công!");
-        try { notifyEvent("signup", name, role === "teacher" ? "Giáo viên" : "Học sinh"); } catch (e) {}
       }
       $("#authForm").reset();
       await bootstrap();
@@ -2243,9 +2243,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   let cropper = null;
 
   function applyAvatarDataUrl(dataUrl) {
+    if (typeof dataUrl !== "string" || dataUrl.indexOf("data:image/") !== 0) { showToast("Ảnh không hợp lệ."); return; }
     pendingAvatar = dataUrl;
     const prev = $("#editAvatarPreview");
-    if (prev) { prev.classList.add("has-img"); prev.innerHTML = '<img src="' + dataUrl + '" alt="" />'; }
+    if (prev) { prev.classList.add("has-img"); prev.innerHTML = '<img src="' + esc(dataUrl) + '" alt="" />'; }
     const cb = $("#avatarClearBtn");
     if (cb) cb.hidden = false;
   }
@@ -2389,6 +2390,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     const patch = { full_name: name };
     let hasAvatarChange = false;
     if (pendingAvatar !== undefined) {
+      if (pendingAvatar && (typeof pendingAvatar !== "string" || pendingAvatar.indexOf("data:image/") !== 0)) {
+        showToast("Ảnh đại diện không hợp lệ.");
+        return;
+      }
       patch.avatar_url = pendingAvatar || null;
       hasAvatarChange = true;
     }
@@ -2915,6 +2920,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   function startExam(exam, kind) {
     if (!exam) return;
+    state.finishing = false;
     if (kind === "online") {
       if (exam.due_at && new Date(exam.due_at).getTime() < Date.now()) {
         showToast("Đề này đã hết hạn nộp bài.");
@@ -3051,7 +3057,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   async function finishExam(auto) {
     const exam = state.exam;
-    if (!exam) return;
+    if (!exam || state.finishing) return;
+    state.finishing = true;
     stopTimer();
     closeModal();
 
@@ -3106,7 +3113,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (auto) showToast("Hết giờ! Bài của bạn đã được nộp tự động.");
     renderResult();
     showView("result");
-    loadData().then(function () { if (state.profile) renderHome(); }).catch(function () {});
+    state.finishing = false;
+    loadData().then(function () { if (state.profile && $("#view-home").classList.contains("active")) renderHome(); }).catch(function () {});
   }
 
   function renderResult() {
@@ -4106,9 +4114,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   } catch (e) {}
   renderSubjects();
   bootstrap();
-  try {
-    if (!sessionStorage.getItem("doki_notify_visit")) notifyEvent("visit", null, null);
-  } catch (e) {}
 })();
 
 </script>
