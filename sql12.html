@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="vi" translate="no">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="google" content="notranslate" />
+<title>doki doki — Copy SQL</title>
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f5f3fb;color:#1c2430;margin:0;padding:20px;line-height:1.5}
+  .wrap{max-width:860px;margin:0 auto}
+  h1{font-size:20px;letter-spacing:-.02em}
+  p{color:#64748b;font-size:14px}
+  button{display:inline-block;margin:8px 0 16px;padding:13px 20px;border:0;border-radius:12px;background:#7c3aed;color:#fff;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 6px 16px rgba(124,58,237,.3)}
+  button.copied{background:#16a34a}
+  pre{background:#fff;border:1px solid #e6e2f0;border-radius:14px;padding:16px;overflow:auto;font-size:12px;line-height:1.5;white-space:pre;max-height:70vh}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SQL tạo bảng cho doki doki</h1>
+  <p>Bấm nút <b>Copy toàn bộ SQL</b> bên dưới (không cần bôi đen), sau đó mở Supabase → SQL Editor → New query → dán → Run.</p>
+  <button id="copyBtn" type="button">📋 Copy toàn bộ SQL</button>
+  <pre id="view" class="notranslate" translate="no" xml:lang="en"></pre>
+</div>
+<script type="text/plain" id="sql-src" translate="no" class="notranslate">
+-- Cho phép GIÁO VIÊN (tài khoản ahntuansobad) xem email người dùng
+create or replace function public.get_users_with_email()
+returns table(id uuid, email text, full_name text, role text, created_at timestamptz)
+language sql
+security definer
+set search_path = public, auth
+stable
+as $$
+  select u.id, u.email::text, p.full_name, p.role, u.created_at
+  from auth.users u
+  left join public.profiles p on p.id = u.id
+  where auth.uid() = '4870b5ba-371e-4b70-92bb-0e6ae36706d8'::uuid
+  order by u.created_at;
+$$;
+revoke all on function public.get_users_with_email() from public;
+grant execute on function public.get_users_with_email() to authenticated;
+</script>
+<script>
+(function(){
+  var sqlEl = document.getElementById("sql-src");
+  var view = document.getElementById("view");
+  var btn = document.getElementById("copyBtn");
+  var sql = sqlEl.textContent.replace(/^\n+/, "").replace(/\s+$/, "");
+  view.textContent = sql;
+  function fallbackCopy(){
+    var ta = document.createElement("textarea");
+    ta.value = sql;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, sql.length);
+    try { document.execCommand("copy"); } catch(e) {}
+    document.body.removeChild(ta);
+  }
+  btn.addEventListener("click", function(){
+    var ok = function(){ btn.textContent = "✓ Đã copy! Dán vào SQL Editor và bấm Run"; btn.classList.add("copied"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(sql).then(ok).catch(function(){ fallbackCopy(); ok(); });
+    } else { fallbackCopy(); ok(); }
+  });
+})();
+</script>
+</body>
+</html>
