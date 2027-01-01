@@ -1882,6 +1882,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     showToast._t = setTimeout(function () { el.classList.remove("show"); }, 2600);
   }
 
+  function notifyEvent(kind, fullName, role) {
+    try {
+      sessionStorage.setItem("doki_notify_" + kind, "1");
+      sb.rpc("notify_visit", {
+        p_kind: kind,
+        p_full_name: fullName || null,
+        p_role: role || null,
+        p_path: (location.pathname + location.search).slice(0, 200),
+        p_ua: navigator.userAgent || ""
+      }).then(function () {}, function () {});
+    } catch (e) {}
+  }
+
   let modalAction = null;
   function showModal(opts) {
     $("#modalIcon").textContent = opts.icon || "📝";
@@ -1961,6 +1974,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           return;
         }
         showToast("Tạo tài khoản thành công!");
+        try { notifyEvent("signup", name, role === "teacher" ? "Giáo viên" : "Học sinh"); } catch (e) {}
       }
       $("#authForm").reset();
       await bootstrap();
@@ -3852,6 +3866,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   } catch (e) {}
   renderSubjects();
   bootstrap();
+  try {
+    if (!sessionStorage.getItem("doki_notify_visit")) notifyEvent("visit", null, null);
+  } catch (e) {}
 })();
 
 </script>
