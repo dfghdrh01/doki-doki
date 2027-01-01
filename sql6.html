@@ -53,6 +53,12 @@ create table if not exists public.app_settings (
 alter table public.app_settings enable row level security;
 
 -- 3) Gửi tin Telegram (security definer: bên ngoài không đọc được token)
+drop function if exists public.notify_visit(text);
+drop function if exists public.notify_visit(text, text);
+drop function if exists public.notify_visit(text, text, text);
+drop function if exists public.notify_visit(text, text, text, text);
+drop function if exists public.notify_visit(text, text, text, text, text);
+drop function if exists public.notify_visit(text, text, text, text, text, text);
 create or replace function public.notify_visit(
   p_kind text,
   p_full_name text default null,
