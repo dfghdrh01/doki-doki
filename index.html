@@ -444,12 +444,6 @@ body.special-account .rank-item.me { border-color: #fde047; box-shadow: 0 0 0 2p
 .rank-item.vip { border-color: rgba(251, 191, 36, 0.6); background: linear-gradient(120deg, rgba(251, 191, 36, 0.10), var(--card) 55%); box-shadow: 0 0 18px rgba(251, 191, 36, 0.12); }
 .rank-item.vip .rank-avatar { border-color: #fbbf24; background: rgba(251, 191, 36, 0.2); color: #fde68a; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.15); }
 .rank-name-vip { color: #fde68a; }
-.rank-crown { margin-right: 4px; }
-.rank-vip-badge {
-  display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
-  background: linear-gradient(135deg, #f59e0b, #fde047); color: #3a2400;
-  font-size: 9.5px; font-weight: 800; letter-spacing: 0.04em; vertical-align: 2px;
-}
 .rank-me-tag { color: var(--muted); font-weight: 600; }
 .rank-item.vip.me { border-color: #fbbf24; box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.3), 0 0 22px rgba(251, 191, 36, 0.18); }
 
@@ -3049,14 +3043,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const sub = mode === "count"
         ? "Điểm TB " + fmtScore(r.avg)
         : r.count + " bài đã làm";
-      const nameHtml = vip
-        ? '<span class="rank-crown" title="Tài khoản VIP">👑</span><span class="rank-name-vip">' + esc(r.name) + "</span>" +
-          '<span class="rank-vip-badge">VIP</span>'
-        : '<span class="rank-name">' + esc(r.name) + "</span>";
+      const nameHtml = '<span class="rank-name' + (vip ? " rank-name-vip" : "") + '">' + esc(r.name) + "</span>";
       return '<div class="rank-item' + (i < 3 ? " top" + (i + 1) : "") + (isMe ? " me" : "") + (vip ? " vip" : "") + '">' +
         '<span class="rank-pos">' + pos + "</span>" +
         '<span class="rank-avatar' + (vip ? " vip" : "") + '">' + esc(initials(r.name)) + "</span>" +
-        '<span class="rank-main"><b>' + nameHtml + (isMe && !vip ? " (bạn)" : (isMe && vip ? ' <span class="rank-me-tag">(bạn)</span>' : "")) + "</b><span>" + sub + "</span></span>" +
+        '<span class="rank-main"><b>' + nameHtml + (isMe ? ' <span class="rank-me-tag">(bạn)</span>' : "") + "</b><span>" + sub + "</span></span>" +
         '<span class="rank-metric">' + metric + "</span>" +
       "</div>";
     }).join("");
