@@ -597,6 +597,12 @@ body.special-account .contact-sheet-card { background: #1f1608; border-color: rg
 }
 .hamburger span { width: 18px; height: 2.4px; border-radius: 2px; background: var(--ink); display: block; }
 .hamburger:hover { background: var(--card-3); }
+body.no-menu .hamburger { display: none; }
+body.no-menu .topbar { justify-content: center; }
+body.no-menu .brand-name { display: none; }
+body.no-menu .brand { display: none; }
+body.no-menu .topbar { min-height: 56px; }
+body.no-menu .user-area { display: none; }
 body.special-account .hamburger { border-color: rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.14); }
 body.special-account .hamburger span { background: #fde68a; }
 
@@ -1881,6 +1887,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function closeModal() { $("#modal").hidden = true; modalAction = null; }
 
   function showView(name) {
+    document.body.classList.toggle("no-menu", name === "auth" || name === "loading");
     $$(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + name); });
     $$(".nav-link").forEach(function (b) { b.classList.toggle("active", b.dataset.view === name); });
     $$(".sidebar-link[data-view]").forEach(function (b) { b.classList.toggle("active", b.dataset.view === name); });
@@ -2042,7 +2049,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $("#topnav").hidden = !p;
     if (!p) {
       const b0 = $("#brandAvatar");
-      if (b0) { b0.classList.remove("has-img"); b0.textContent = "D"; }
+      if (b0) { b0.classList.remove("has-img"); b0.textContent = "D"; b0.hidden = false; }
       return;
     }
     const anon = !!(state.user && state.user.is_anonymous);
