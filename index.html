@@ -1927,6 +1927,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return exam.duration_seconds != null ? exam.duration_seconds : exam.duration;
   }
   function examQuestions(exam) { return exam.questions || []; }
+  function examQuestionCount(exam) {
+    if (!exam) return 0;
+    if (exam.question_count != null) {
+      const n = Number(exam.question_count);
+      if (!isNaN(n)) return n;
+    }
+    return examQuestions(exam).length;
+  }
 
   function latestSubmission(examId) {
     const list = state.mySubmissions.filter(function (s) { return s.exam_id === examId; });
@@ -2076,37 +2084,52 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   async function loadData() {
     if (!isTeacher()) {
-      const ex = await sb.from("exams")
-        .select("id, title, subject, duration_seconds, created_at, teacher_id, questions, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, profiles!exams_teacher_id_fkey(full_name)")
+      // Chỉ tải danh sách đề (không tải toàn bộ câu hỏi) — câu hỏi tải khi bấm "Làm bài"
+      let ex = await sb.from("exams")
+        .select("id, title, subject, duration_seconds, created_at, teacher_id, question_count, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, profiles!exams_teacher_id_fkey(full_name)")
         .eq("published", true)
         .order("created_at", { ascending: false })
         .limit(100);
+      if (ex.error) {
+        // dự phòng khi chưa thêm cột question_count
+        ex = await sb.from("exams")
+          .select("id, title, subject, duration_seconds, created_at, teacher_id, questions, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, profiles!exams_teacher_id_fkey(full_name)")
+          .eq("published", true)
+          .order("created_at", { ascending: false })
+          .limit(100);
+      }
       if (!ex.error) state.onlineExams = ex.data || [];
 
       let sub = await sb.from("submissions")
-        .select("id, exam_id, score, correct, total, elapsed, created_at, answers, question_order, option_orders, exam:exams(title, subject, show_answers)")
+        .select("id, exam_id, score, correct, total, elapsed, created_at, exam:exams(title, subject, show_answers)")
         .eq("student_id", state.user.id)
         .order("created_at", { ascending: false })
         .limit(200);
       if (sub.error) {
         sub = await sb.from("submissions")
-          .select("id, exam_id, score, correct, total, elapsed, created_at, answers, question_order, option_orders")
+          .select("id, exam_id, score, correct, total, elapsed, created_at")
           .eq("student_id", state.user.id)
           .order("created_at", { ascending: false })
           .limit(200);
       }
       if (!sub.error) state.mySubmissions = sub.data || [];
     } else {
-      const ex = await sb.from("exams")
-        .select("id, title, subject, duration_seconds, created_at, teacher_id, questions, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at")
+      let ex = await sb.from("exams")
+        .select("id, title, subject, duration_seconds, created_at, teacher_id, question_count, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at")
         .eq("teacher_id", state.user.id)
         .order("created_at", { ascending: false });
+      if (ex.error) {
+        ex = await sb.from("exams")
+          .select("id, title, subject, duration_seconds, created_at, teacher_id, questions, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at")
+          .eq("teacher_id", state.user.id)
+          .order("created_at", { ascending: false });
+      }
       if (!ex.error) state.myExams = ex.data || [];
 
       if (state.myExams.length) {
         const ids = state.myExams.map(function (x) { return x.id; });
         const sub = await sb.from("submissions")
-          .select("id, exam_id, score, correct, total, elapsed, created_at, student_id, answers, question_order, option_orders, profiles!submissions_student_id_fkey(full_name)")
+          .select("id, exam_id, score, correct, total, elapsed, created_at, student_id, profiles!submissions_student_id_fkey(full_name)")
           .in("exam_id", ids)
           .order("created_at", { ascending: false })
           .limit(500);
@@ -2133,6 +2156,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (!p) {
       const b0 = $("#brandAvatar");
       if (b0) { b0.classList.remove("has-img"); b0.textContent = "D"; b0.hidden = false; }
+      const un = $("#userName"); if (un) un.textContent = "";
+      const rl = $("#userRole"); if (rl) rl.textContent = "";
+      const sbn = $("#sbName"); if (sbn) sbn.textContent = "";
+      const sbr = $("#sbRole"); if (sbr) sbr.textContent = "";
+      const ua = $("#userAvatar"); if (ua) { ua.classList.remove("has-img"); ua.textContent = "?"; }
+      const sba = $("#sbAvatar"); if (sba) { sba.classList.remove("has-img"); sba.textContent = "?"; }
       return;
     }
     const anon = !!(state.user && state.user.is_anonymous);
@@ -2710,7 +2739,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   async function logout() {
-    try { await sb.auth.signOut(); } catch (e) {}
+    try {
+      const res = await sb.auth.signOut();
+      if (res && res.error) {
+        try { await sb.auth.signOut({ scope: "local" }); } catch (e2) {}
+      }
+    } catch (e) {
+      try { await sb.auth.signOut({ scope: "local" }); } catch (e2) {}
+    }
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k);
+      });
+    } catch (e3) {}
     state.user = null; state.profile = null;
     state.exam = null; state.result = null;
     stopTimer();
@@ -2826,7 +2867,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         "<h3>" + esc(e.title) + "</h3>" +
         '<p class="desc">Đề do giáo viên giao trên hệ thống' + (e.due_at ? " · Hạn nộp " + fmtDate(e.due_at) : "") + ".</p>" +
         '<div class="exam-foot">' +
-          '<span class="exam-meta">⏱ ' + Math.round(examDuration(e) / 60) + " phút · " + examQuestions(e).length + " câu</span>" +
+          '<span class="exam-meta">⏱ ' + Math.round(examDuration(e) / 60) + " phút · " + examQuestionCount(e) + " câu</span>" +
           action +
         "</div>" +
       "</article>";
@@ -2866,7 +2907,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         '<div class="exam-tags"><span class="tag">' + esc(e.subject) + "</span>" +
           '<span class="tag grade">' + Math.round(examDuration(e) / 60) + " phút</span>" + extraTags + "</div>" +
         "<h3>" + esc(e.title) + "</h3>" +
-        '<p class="desc">' + examQuestions(e).length + " câu hỏi · " + fmtDate(e.created_at) + (e.due_at ? " · hạn " + fmtDate(e.due_at) : "") + "</p>" +
+        '<p class="desc">' + examQuestionCount(e) + " câu hỏi · " + fmtDate(e.created_at) + (e.due_at ? " · hạn " + fmtDate(e.due_at) : "") + "</p>" +
         '<div class="exam-meta">' + subs.length + " bài nộp · điểm TB " + avg + "</div>" +
         '<div class="exam-actions">' +
           '<button class="btn btn-primary btn-sm" data-view-subs="' + esc(e.id) + '">Xem bài nộp (' + subs.length + ")</button>" +
@@ -2880,6 +2921,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   // ==================== LÀM BÀI ====================
   function findOnlineExam(id) {
     return state.onlineExams.filter(function (e) { return e.id === id; })[0] || null;
+  }
+
+  async function startOnlineExam(id) {
+    const meta = findOnlineExam(id);
+    if (!meta) return;
+    const r = await sb.from("exams")
+      .select("id, title, subject, duration_seconds, questions, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, profiles!exams_teacher_id_fkey(full_name)")
+      .eq("id", id)
+      .maybeSingle();
+    if (r.error || !r.data) { showToast("Không tải được đề, vui lòng thử lại."); return; }
+    startExam(r.data, "online");
   }
 
   function shuffleArray(arr) {
@@ -3245,11 +3297,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   async function openStudentReview(subId) {
-    const sub = state.mySubmissions.filter(function (s) { return s.id === subId; })[0];
-    if (!sub) return;
-    const ex = oneRel(sub.exam);
-    if (ex && ex.show_answers === false) { showToast("Giáo viên không cho phép xem đáp án của đề này."); return; }
+    const meta = state.mySubmissions.filter(function (s) { return s.id === subId; })[0];
+    if (!meta) return;
+    const exMeta = oneRel(meta.exam);
+    if (exMeta && exMeta.show_answers === false) { showToast("Giáo viên không cho phép xem đáp án của đề này."); return; }
     try {
+      const sres = await sb.from("submissions")
+        .select("id, exam_id, score, correct, total, elapsed, created_at, answers, question_order, option_orders")
+        .eq("id", subId)
+        .maybeSingle();
+      if (sres.error || !sres.data) { showToast("Không tải được bài làm."); return; }
+      const sub = sres.data;
       const r = await sb.from("exams").select("id, title, subject, questions, show_answers").eq("id", sub.exam_id).maybeSingle();
       if (r.error || !r.data) { showToast("Không tải được đề để xem lại."); return; }
       if (r.data.show_answers === false) { showToast("Giáo viên không cho phép xem đáp án của đề này."); return; }
@@ -3265,20 +3323,34 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
   }
 
-  function openTeacherReview(subId) {
-    const sub = state.teacherSubs.filter(function (s) { return s.id === subId; })[0];
-    if (!sub) return;
-    const exam = state.myExams.filter(function (e) { return e.id === sub.exam_id; })[0];
-    if (!exam) { showToast("Không tìm thấy đề."); return; }
-    const review = buildStoredReview(exam, sub);
-    const name = safeName(sub.profiles) || "Học sinh";
-    state.viewExam = exam;
-    showReviewView(
-      "Bài làm của " + name,
-      exam.title + " · " + fmtDate(sub.created_at) + " · " + fmtScore(sub.score) + "/10 · đúng " + sub.correct + "/" + sub.total + " câu",
-      review,
-      "submissions"
-    );
+  async function openTeacherReview(subId) {
+    const meta = state.teacherSubs.filter(function (s) { return s.id === subId; })[0];
+    if (!meta) return;
+    try {
+      const sres = await sb.from("submissions")
+        .select("id, exam_id, score, correct, total, elapsed, created_at, answers, question_order, option_orders, profiles!submissions_student_id_fkey(full_name)")
+        .eq("id", subId)
+        .maybeSingle();
+      if (sres.error || !sres.data) { showToast("Không tải được bài làm."); return; }
+      const sub = sres.data;
+      const eres = await sb.from("exams")
+        .select("id, title, subject, questions, show_answers")
+        .eq("id", sub.exam_id)
+        .maybeSingle();
+      if (eres.error || !eres.data) { showToast("Không tìm thấy đề."); return; }
+      const exam = eres.data;
+      const review = buildStoredReview(exam, sub);
+      const name = safeName(sub.profiles) || safeName(meta.profiles) || "Học sinh";
+      state.viewExam = exam;
+      showReviewView(
+        "Bài làm của " + name,
+        exam.title + " · " + fmtDate(sub.created_at) + " · " + fmtScore(sub.score) + "/10 · đúng " + sub.correct + "/" + sub.total + " câu",
+        review,
+        state.reviewFrom === "allsubs" ? "allsubs" : "submissions"
+      );
+    } catch (e) {
+      showToast("Lỗi kết nối, vui lòng thử lại.");
+    }
   }
 
   // ==================== LỊCH SỬ / BÀI NỘP ====================
@@ -3345,17 +3417,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     // nạp bộ lọc môn học
     const sel = $("#subsSubjectFilter");
     if (sel) {
-      const cur = state.subsSubject;
       const subs = [];
       state.myExams.forEach(function (e) {
         if (e.subject && subs.indexOf(e.subject) === -1) subs.push(e.subject);
       });
-      const opts = ['<option value="">Tất cả môn học</option>'];
-      subs.forEach(function (sub) {
-        opts.push('<option value="' + esc(sub) + '">' + esc(sub) + "</option>");
-      });
-      sel.innerHTML = opts.join("");
-      if (cur && subs.indexOf(cur) !== -1) sel.value = cur; else state.subsSubject = "";
+      const key = subs.join("|");
+      if (sel.dataset.key !== key) {
+        sel.dataset.key = key;
+        const opts = ['<option value="">Tất cả môn học</option>'];
+        subs.forEach(function (sub) {
+          opts.push('<option value="' + esc(sub) + '">' + esc(sub) + "</option>");
+        });
+        sel.innerHTML = opts.join("");
+      }
+      if (state.subsSubject && subs.indexOf(state.subsSubject) === -1) state.subsSubject = "";
+      sel.value = state.subsSubject;
     }
     const search = (state.subsSearch || "").trim().toLowerCase();
     const rows = state.teacherSubs.filter(function (s) {
@@ -3846,10 +3922,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           $("#historyList").innerHTML = '<p class="empty">Đang tải...</p>';
           loadData().then(renderHistory).catch(renderHistory);
         } else if (view === "ranking") {
+          if (isTeacher()) return;
           showView("ranking");
           $("#rankList").innerHTML = '<p class="empty">Đang tải...</p>';
           openRanking();
         } else if (view === "allsubs") {
+          if (!isTeacher()) return;
           openAllSubs();
         } else {
           showView("home");
@@ -3888,10 +3966,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $$(".nav-link").forEach(function (btn) {
       btn.addEventListener("click", function () {
         if (btn.dataset.view === "history") {
+          if (isTeacher()) return;
           showView("history");
           $("#historyList").innerHTML = '<p class="empty">Đang tải...</p>';
           loadData().then(renderHistory).catch(renderHistory);
         } else if (btn.dataset.view === "ranking") {
+          if (isTeacher()) return;
           showView("ranking");
           $("#rankList").innerHTML = '<p class="empty">Đang tải...</p>';
           openRanking();
@@ -3937,8 +4017,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     $("#onlineExamGrid").addEventListener("click", function (e) {
       const btn = e.target.closest("[data-start-online]");
       if (!btn) return;
-      const exam = findOnlineExam(btn.dataset.startOnline);
-      if (exam) startExam(exam, "online");
+      startOnlineExam(btn.dataset.startOnline);
     });
 
     // Teacher home
@@ -4010,7 +4089,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
     $("#submissionList").addEventListener("click", function (e) {
       const b = e.target.closest("[data-teacher-review]");
-      if (b) openTeacherReview(b.dataset.teacherReview);
+      if (b) { state.reviewFrom = "submissions"; openTeacherReview(b.dataset.teacherReview); }
     });
     $("#btnRvBack").addEventListener("click", function () {
       if (state.reviewFrom === "submissions" && state.viewExam) {
