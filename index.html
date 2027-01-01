@@ -517,6 +517,10 @@ body.special-account:not(.custom-theme) .rank-item.me { border-color: #fde047; b
 .prog-mini { width: 46px; height: 5px; border-radius: 999px; background: rgba(10, 4, 30, 0.5); overflow: hidden; flex: none; }
 .prog-mini i { display: block; height: 100%; border-radius: 999px; background: var(--accent-2); }
 .progress-item.vip .prog-mini i { background: #fbbf24; }
+.user-avatar.gold-frame, .logo.gold-frame {
+  border: 2px solid #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.22), 0 0 14px rgba(251, 191, 36, 0.35);
+}
 .rank-item.vip { border-color: rgba(251, 191, 36, 0.6); background: linear-gradient(120deg, rgba(251, 191, 36, 0.10), var(--card) 55%); box-shadow: 0 0 18px rgba(251, 191, 36, 0.12); }
 .rank-item.vip .rank-avatar { border-color: #fbbf24; background: rgba(251, 191, 36, 0.2); color: #fde68a; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.15); }
 .rank-name-vip { color: #fde68a; }
@@ -1911,6 +1915,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   ];
   const THEME_STORE_KEY = "doki_theme_v1";
   const SPECIAL_ACCOUNT_ID = "4870b5ba-371e-4b70-92bb-0e6ae36706d8";
+  const GOLD_FRAME_IDS = ["f4dd3887-81d1-4dbc-864e-9141bced78c2"]; // tài khoản được tặng khung vàng (Võ Ngọc Thắng)
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
 
@@ -2100,6 +2105,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   function isSpecialTeacherExam(e) {
     return !!(e && e.teacher_id === SPECIAL_ACCOUNT_ID);
+  }
+  function hasGoldFrame(id) {
+    return !!id && (id === SPECIAL_ACCOUNT_ID || GOLD_FRAME_IDS.indexOf(id) !== -1);
   }
   function avatarHtml(name, url, cls) {
     const base = cls || "user-avatar";
@@ -2367,6 +2375,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (p.avatar_url) $("#userAvatar").classList.add("has-img");
     const brand = $("#brandAvatar");
     if (brand) setAvatarEl(brand, p.full_name || "Khách", p.avatar_url || "");
+    const goldFrame = hasGoldFrame(p.id);
+    [brand, $("#userAvatar"), $("#sbAvatar")].forEach(function (el) {
+      if (el) el.classList.toggle("gold-frame", goldFrame);
+    });
     $("#userName").textContent = p.full_name || "Ẩn danh";
     $("#userRole").textContent = anon ? "Khách" : (special
       ? (p.role === "teacher" ? "👑 Giáo viên đặc biệt" : "👑 Tài khoản đặc biệt")
@@ -3770,7 +3782,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     list.innerHTML = rows.map(function (r, i) {
       const pos = i < 3 ? medals[i] : (i + 1);
       const isMe = me && r.id === me;
-      const vip = r.id === SPECIAL_ACCOUNT_ID;
+      const vip = hasGoldFrame(r.id);
       const subs = r.subjects.map(function (sub) {
         const pct = sub.total ? Math.round((sub.done / sub.total) * 100) : 0;
         return '<div class="prog-sub">' +
@@ -3820,7 +3832,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     list.innerHTML = rows.map(function (r, i) {
       const pos = i < 3 ? medals[i] : (i + 1);
       const isMe = me && r.id === me;
-      const vip = r.id === SPECIAL_ACCOUNT_ID;
+      const vip = hasGoldFrame(r.id);
       const metric = mode === "count"
         ? '<b>' + r.count + "</b><span>bài</span>"
         : '<b>' + fmtScore(r.avg) + "</b><span>điểm TB</span>";
