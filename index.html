@@ -635,6 +635,39 @@ body.special-account .sidebar-link.active { background: #fde047; color: #3a2400;
 .sidebar-danger:hover { background: rgba(248, 113, 113, 0.14); }
 .sidebar-foot { margin: auto 4px 0; padding-top: 12px; font-size: 11.5px; color: var(--muted); text-align: center; }
 
+/* ---------- Cắt ảnh đại diện ---------- */
+.crop-overlay {
+  position: fixed; inset: 0; z-index: 85; padding: 16px;
+  background: rgba(6, 2, 18, 0.78); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+  animation: fadeIn 0.15s ease;
+}
+.crop-card {
+  background: linear-gradient(160deg, #2a1056, #1d0b3d);
+  border: 1px solid var(--line); border-radius: 22px; padding: 20px 18px 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); max-width: 380px; width: 100%;
+  animation: popIn 0.18s ease;
+}
+.crop-card h3 { margin: 0 0 4px; font-size: 17px; letter-spacing: -0.01em; }
+.crop-card > p { margin: 0 0 14px; color: var(--muted); font-size: 12.5px; }
+.crop-stage {
+  position: relative; width: 300px; height: 300px; max-width: 100%; margin: 0 auto;
+  border-radius: 18px; overflow: hidden; background: #0c0520; cursor: grab;
+  touch-action: none; user-select: none; border: 1px solid rgba(196, 181, 253, 0.4);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.16);
+}
+.crop-stage:active { cursor: grabbing; }
+.crop-stage img { position: absolute; top: 0; left: 0; max-width: none; pointer-events: none; user-select: none; }
+.crop-stage::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+  background: repeating-linear-gradient(to right, rgba(255,255,255,0.09) 0 1px, transparent 1px calc(100% / 3));
+}
+.crop-zoom { display: flex; align-items: center; gap: 10px; margin: 14px 2px 14px; color: var(--muted); font-weight: 700; }
+.crop-zoom input { flex: 1; accent-color: #c4b5fd; }
+.crop-actions { display: flex; gap: 10px; }
+.crop-actions .btn { flex: 1; }
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 28px; translate: -50% 16px;
@@ -2108,36 +2141,144 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
   }
 
+  let cropper = null;
+
+  function applyAvatarDataUrl(dataUrl) {
+    pendingAvatar = dataUrl;
+    const prev = $("#editAvatarPreview");
+    if (prev) { prev.classList.add("has-img"); prev.innerHTML = '<img src="' + dataUrl + '" alt="" />'; }
+    const cb = $("#avatarClearBtn");
+    if (cb) cb.hidden = false;
+  }
+
   function prepareAvatarFile(file) {
     if (!/^image\//.test(file.type || "")) { showToast("Hãy chọn file ảnh (jpg, png, webp…)."); return; }
     if (file.size > 8 * 1024 * 1024) { showToast("Ảnh quá lớn (tối đa 8 MB)."); return; }
     const reader = new FileReader();
     reader.onload = function () {
       const img = new Image();
-      img.onload = function () {
-        try {
-          const size = 256;
-          const canvas = document.createElement("canvas");
-          canvas.width = size; canvas.height = size;
-          const ctx = canvas.getContext("2d");
-          const s = Math.min(img.width, img.height);
-          ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
-          pendingAvatar = dataUrl;
-          const prev = $("#editAvatarPreview");
-          if (prev) { prev.classList.add("has-img"); prev.innerHTML = '<img src="' + dataUrl + '" alt="" />'; }
-          const cb = $("#avatarClearBtn");
-          if (cb) cb.hidden = false;
-        } catch (e) {
-          console.error(e);
-          showToast("Không xử lý được ảnh này.");
-        }
-      };
+      img.onload = function () { openCropper(reader.result, img.width, img.height); };
       img.onerror = function () { showToast("Không đọc được ảnh."); };
       img.src = reader.result;
     };
     reader.onerror = function () { showToast("Không đọc được file."); };
     reader.readAsDataURL(file);
+  }
+
+  // ---------- khung cắt ảnh đại diện (vuông, kéo + zoom) ----------
+  function openCropper(dataUrl, imgW, imgH) {
+    if (cropper) return;
+    const V = 300;   // kích thước khung crop hiển thị (px)
+    const OUT = 256; // ảnh xuất ra (px)
+    cropper = { dataUrl: dataUrl, imgW: imgW, imgH: imgH, V: V, OUT: OUT, baseScale: V / Math.min(imgW, imgH), zoom: 1, x: 0, y: 0, drag: null };
+
+    // tạo overlay
+    const ov = document.createElement("div");
+    ov.className = "crop-overlay";
+    ov.id = "cropOverlay";
+    ov.innerHTML =
+      '<div class="crop-card" role="dialog" aria-modal="true" aria-label="Cắt ảnh đại diện">' +
+        '<h3>Cắt ảnh đại diện</h3>' +
+        '<p>Kéo để chọn phần ảnh, dùng thanh trượt để phóng to.</p>' +
+        '<div class="crop-stage" id="cropStage"><img id="cropImg" alt="" draggable="false" /></div>' +
+        '<div class="crop-zoom"><span>−</span><input id="cropZoom" type="range" min="1" max="3" step="0.01" value="1" /><span>+</span></div>' +
+        '<div class="crop-actions"><button type="button" class="btn btn-ghost" id="cropCancel">Hủy</button><button type="button" class="btn btn-primary" id="cropOk">Cắt ảnh</button></div>' +
+      "</div>";
+    document.body.appendChild(ov);
+
+    const img = $("#cropImg");
+    img.src = dataUrl;
+    const stage = $("#cropStage");
+
+    function clamp() {
+      const c = cropper;
+      const scale = c.baseScale * c.zoom;
+      const dispW = c.imgW * scale, dispH = c.imgH * scale;
+      const minX = V - dispW, maxX = 0, minY = V - dispH, maxY = 0;
+      if (c.x > maxX) c.x = maxX; if (c.x < minX) c.x = minX;
+      if (c.y > maxY) c.y = maxY; if (c.y < minY) c.y = minY;
+      return { scale: scale, dispW: dispW, dispH: dispH };
+    }
+    function paint() {
+      const c = cropper;
+      const g = clamp();
+      img.style.width = g.dispW + "px";
+      img.style.height = g.dispH + "px";
+      img.style.left = c.x + "px";
+      img.style.top = c.y + "px";
+    }
+
+    // căn giữa lúc đầu
+    (function center() {
+      const c = cropper;
+      const scale = c.baseScale;
+      const dw = c.imgW * scale, dh = c.imgH * scale;
+      c.x = (V - dw) / 2;
+      c.y = (V - dh) / 2;
+      paint();
+    })();
+
+    // kéo để di chuyển ảnh
+    stage.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      img.setPointerCapture && img.setPointerCapture(e.pointerId);
+      cropper.drag = { sx: e.clientX, sy: e.clientY, ox: cropper.x, oy: cropper.y };
+    });
+    stage.addEventListener("pointermove", function (e) {
+      if (!cropper || !cropper.drag) return;
+      const d = cropper.drag;
+      cropper.x = d.ox + (e.clientX - d.sx);
+      cropper.y = d.oy + (e.clientY - d.sy);
+      paint();
+    });
+    function endDrag() { if (cropper) cropper.drag = null; }
+    stage.addEventListener("pointerup", endDrag);
+    stage.addEventListener("pointercancel", endDrag);
+    stage.addEventListener("pointerleave", endDrag);
+
+    // zoom giữ tâm khung
+    const zoomEl = $("#cropZoom");
+    zoomEl.addEventListener("input", function () {
+      const c = cropper;
+      const newZoom = Number(zoomEl.value);
+      const oldScale = c.baseScale * c.zoom;
+      const centerImgX = (V / 2 - c.x) / oldScale;
+      const centerImgY = (V / 2 - c.y) / oldScale;
+      c.zoom = newZoom;
+      const newScale = c.baseScale * c.zoom;
+      c.x = V / 2 - centerImgX * newScale;
+      c.y = V / 2 - centerImgY * newScale;
+      paint();
+    });
+
+    function close() {
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      cropper = null;
+    }
+    function confirm() {
+      const c = cropper;
+      const scale = c.baseScale * c.zoom;
+      const sx = Math.max(0, -c.x / scale);
+      const sy = Math.max(0, -c.y / scale);
+      const sw = Math.min(c.imgW - sx, V / scale);
+      const sh = Math.min(c.imgH - sy, V / scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = OUT; canvas.height = OUT;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, OUT, OUT);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+      close();
+      applyAvatarDataUrl(dataUrl);
+    }
+    $("#cropCancel").addEventListener("click", close);
+    $("#cropOk").addEventListener("click", confirm);
+    ov.addEventListener("click", function (e) { if (e.target === ov) close(); });
+  }
+
+  function closeCropper() {
+    const ov = $("#cropOverlay");
+    if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    cropper = null;
   }
 
   async function saveProfile() {
@@ -3652,6 +3793,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
     // Phím tắt
     document.addEventListener("keydown", function (e) {
+      if (cropper) { if (e.key === "Escape") closeCropper(); return; }
       if (sheet && !sheet.hidden) { if (e.key === "Escape") sheet.hidden = true; return; }
       if ($("#sidebar") && $("#sidebar").classList.contains("open")) { if (e.key === "Escape") closeSidebar(); return; }
       if (!$("#modal").hidden) { if (e.key === "Escape") closeModal(); return; }
