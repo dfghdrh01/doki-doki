@@ -77,7 +77,7 @@ set search_path = public
 stable
 as $$
   select s.student_id,
-         coalesce(p.full_name, 'Học sinh'),
+         coalesce(p.full_name, 'Học sinh') as full_name,
          count(*)::bigint as attempts,
          round(avg(s.score)::numeric, 2) as avg_score
   from public.submissions s
