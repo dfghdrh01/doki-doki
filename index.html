@@ -762,6 +762,54 @@ body.special-account:not(.custom-theme) .sidebar-link.active { background: #fde0
 .theme-swatch .theme-check { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 15px; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
 .theme-current { font-size: 12px; color: var(--muted); text-align: center; }
 
+/* ---------- Giao diện Tết ---------- */
+#tetDecor { display: none; position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+body.tet-theme #tetDecor { display: block; }
+.tet-lantern { position: fixed; top: 62px; font-size: 34px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); animation: tetSwing 3.6s ease-in-out infinite; z-index: 1; }
+.tet-lantern-l { left: 10px; }
+.tet-lantern-r { right: 10px; animation-delay: -1.8s; }
+.tet-couplet {
+  position: fixed; top: 150px; writing-mode: vertical-rl; text-orientation: upright;
+  font-size: 14px; font-weight: 800; letter-spacing: 2px; color: #fde68a;
+  background: linear-gradient(180deg, #b91c1c, #7f1d1d);
+  border: 1px solid rgba(251, 191, 36, 0.55); border-radius: 10px; padding: 12px 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); display: none;
+}
+.tet-couplet-l { left: 10px; }
+.tet-couplet-r { right: 10px; }
+@media (min-width: 1000px) { .tet-couplet { display: block; } }
+#tetPetals { position: fixed; inset: 0; overflow: hidden; }
+.tet-petal {
+  position: absolute; top: -30px; color: #fde047; opacity: 0.85;
+  animation-name: tetFall; animation-timing-function: linear; animation-iteration-count: infinite;
+  text-shadow: 0 0 8px rgba(253, 224, 71, 0.55);
+}
+@keyframes tetFall {
+  0% { transform: translate3d(0, -30px, 0) rotate(0deg); }
+  50% { transform: translate3d(var(--sway, 0px), 50vh, 0) rotate(180deg); }
+  100% { transform: translate3d(0, 108vh, 0) rotate(360deg); }
+}
+@keyframes tetSwing {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+.tet-greeting {
+  margin: 0 0 14px; padding: 10px 16px; border-radius: 14px; text-align: center;
+  font-weight: 800; color: #fff7d6;
+  background: linear-gradient(90deg, rgba(185, 28, 28, 0.9), rgba(217, 119, 6, 0.9));
+  border: 1px solid rgba(253, 230, 138, 0.6);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+body.tet-theme .exam-card { position: relative; }
+body.tet-theme .exam-card::after {
+  content: "🧧"; position: absolute; top: 10px; right: 12px; font-size: 20px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+}
+@media (prefers-reduced-motion: reduce) {
+  .tet-petal, .tet-lantern { animation: none; }
+  #tetPetals { display: none; }
+}
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 28px; translate: -50% 16px;
@@ -953,6 +1001,7 @@ body.special-account:not(.custom-theme) .sidebar-link.active { background: #fde0
         <div class="hero-stat"><b id="statAvg">—</b><span id="statAvgLabel">Điểm trung bình</span></div>
       </div>
     </div>
+    <p id="tetGreeting" class="tet-greeting" hidden>🧧 Chúc Mừng Năm Mới — An khang thịnh vượng, vạn sự như ý!</p>
 
     <div class="filter-row" id="studentFilter">
       <input id="searchInput" type="search" placeholder="Tìm đề theo tên, môn học hoặc giáo viên..." />
@@ -1214,6 +1263,14 @@ body.special-account:not(.custom-theme) .sidebar-link.active { background: #fde0
     </div>
     <p class="contact-hint">Gặp lỗi đề hay muốn góp ý gì, cứ nhắn mình qua 1 trong 3 kênh trên nhé!</p>
   </div>
+</div>
+
+<div id="tetDecor" aria-hidden="true">
+  <span class="tet-lantern tet-lantern-l">🏮</span>
+  <span class="tet-lantern tet-lantern-r">🏮</span>
+  <span class="tet-couplet tet-couplet-l">An khang thịnh vượng</span>
+  <span class="tet-couplet tet-couplet-r">Vạn sự như ý</span>
+  <div id="tetPetals"></div>
 </div>
 
 <footer class="site-footer">
@@ -1895,6 +1952,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   const LETTERS = "ABCD";
   const THEMES = [
     { id: "default", name: "Tím mặc định", hex: "#7c3aed", isDefault: true },
+    { id: "tet", name: "🧧 Tết đỏ – vàng", hex: "#f59e0b", tet: true, swatch: "linear-gradient(135deg,#b91c1c 0%,#dc2626 45%,#fbbf24 100%)" },
     { id: "blue", name: "Xanh dương", hex: "#2563eb" },
     { id: "sky", name: "Xanh da trời", hex: "#0ea5e9" },
     { id: "teal", name: "Xanh ngọc", hex: "#0d9488" },
@@ -1917,7 +1975,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     { id: "slate", name: "Xám", hex: "#475569" },
     { id: "mono", name: "Đen trắng", hex: "#e5e5e5", mono: true }
   ];
-  const THEME_STORE_KEY = "doki_theme_v1";
+  const THEME_STORE_KEY = "doki_theme_v2";
   const SPECIAL_ACCOUNT_ID = "4870b5ba-371e-4b70-92bb-0e6ae36706d8";
   const GOLD_FRAME_IDS = []; // tài khoản được tặng khung vàng (hiện không có)
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -1981,7 +2039,20 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
   }
   function cl(n, a, b) { return Math.max(a, Math.min(b, n)); }
-  function themeVarsFor(hex, mono) {
+  function themeVarsFor(hex, mono, tet) {
+    if (tet) {
+      return {
+        "--blue": "#fbbf24", "--blue-dark": "#f59e0b", "--blue-soft": "#fff3d6", "--blue-rgb": "251, 191, 36",
+        "--accent-2": "#fcd34d", "--accent-3": "#fde68a", "--accent-3-rgb": "253, 230, 138",
+        "--accent-4": "#fff4cc", "--accent-4-rgb": "255, 244, 204", "--accent-5": "#fffbeb",
+        "--on-accent": "#3a1a02", "--muted": "#f6d7b8", "--line": "#7c2d12",
+        "--bg-1": "#7f1d1d", "--bg-2": "#5c1010", "--bg-3": "#3b0a0a", "--bg-1-rgb": "127, 29, 29",
+        "--glow-1": "#b91c1c", "--glow-1-rgb": "185, 28, 28", "--glow-2": "#dc2626", "--glow-2-rgb": "220, 38, 38",
+        "--card": "#2b0b0b", "--card-2": "#3a1010", "--card-3": "#4f1717", "--field": "#1a0505",
+        "--topbar-bg": "#1c0606", "--sidebar-bg": "#240808", "--input-bg": "#4a1515", "--deep": "#140404",
+        "--panel-2": "#2a0a0a", "--hero-1": "#1a0404", "--hero-2": "#2a0808", "--hero-3": "#3a0d0d", "--auth-1": "#1e0505"
+      };
+    }
     if (mono) {
       return {
         "--blue": "#e5e5e5", "--blue-dark": "#d4d4d4", "--blue-soft": "#f5f5f5", "--blue-rgb": "229, 229, 229",
@@ -2038,22 +2109,42 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     };
   }
   function currentThemeId() {
-    try { return localStorage.getItem(THEME_STORE_KEY) || "default"; } catch (e) { return "default"; }
+    try { return localStorage.getItem(THEME_STORE_KEY) || "tet"; } catch (e) { return "tet"; }
+  }
+  function initTetPetals() {
+    const box = $("#tetPetals");
+    if (!box || box.dataset.ready) return;
+    box.dataset.ready = "1";
+    let html = "";
+    for (let i = 0; i < 16; i++) {
+      const left = Math.round(Math.random() * 96);
+      const size = 12 + Math.round(Math.random() * 14);
+      const dur = (7 + Math.random() * 7).toFixed(1);
+      const delay = (-Math.random() * 12).toFixed(1);
+      const sway = (Math.random() * 8 - 4).toFixed(1);
+      html += '<span class="tet-petal" style="left:' + left + '%;font-size:' + size + 'px;animation-duration:' + dur +
+        's;animation-delay:' + delay + 's;--sway:' + sway + 'px">✿</span>';
+    }
+    box.innerHTML = html;
   }
   function applyTheme(id, save) {
     const t = THEMES.filter(function (x) { return x.id === id; })[0] || THEMES[0];
     const root = document.documentElement;
     if (t.isDefault) {
-      Object.keys(themeVarsFor(t.hex, t.mono)).forEach(function (k) { root.style.removeProperty(k); });
+      Object.keys(themeVarsFor(t.hex, t.mono, t.tet)).forEach(function (k) { root.style.removeProperty(k); });
       document.body.classList.remove("custom-theme");
     } else {
-      const vars = themeVarsFor(t.hex, t.mono);
+      const vars = themeVarsFor(t.hex, t.mono, t.tet);
       Object.keys(vars).forEach(function (k) { root.style.setProperty(k, vars[k]); });
       document.body.classList.add("custom-theme");
     }
+    document.body.classList.toggle("tet-theme", !!t.tet);
+    if (t.tet) initTetPetals();
+    const greet = $("#tetGreeting");
+    if (greet) greet.hidden = !t.tet;
     if (save !== false) { try { localStorage.setItem(THEME_STORE_KEY, t.id); } catch (e) {} }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", t.isDefault ? "#5b21b6" : t.hex);
+    if (meta) meta.setAttribute("content", t.isDefault ? "#5b21b6" : (t.tet ? "#5c1010" : t.hex));
     const cur = $("#themeCurrent");
     if (cur) cur.textContent = "Đang dùng: " + t.name;
     $$(".theme-swatch").forEach(function (b) {
@@ -2069,7 +2160,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     grid.innerHTML = THEMES.map(function (t) {
       return '<button type="button" class="theme-swatch' + (t.isDefault ? " default-swatch" : "") +
         '" data-theme="' + t.id + '" title="' + esc(t.name) + '" aria-label="' + esc(t.name) +
-        '" style="' + (t.isDefault ? "" : (t.mono ? "background:linear-gradient(135deg,#111 50%,#fff 50%)" : "background:" + t.hex)) + '"></button>';
+        '" style="' + (t.isDefault ? "" : (t.swatch ? "background:" + t.swatch : (t.mono ? "background:linear-gradient(135deg,#111 50%,#fff 50%)" : "background:" + t.hex))) + '"></button>';
     }).join("");
     grid.addEventListener("click", function (e) {
       const b = e.target.closest("[data-theme]");
