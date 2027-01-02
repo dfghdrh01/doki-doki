@@ -1055,6 +1055,10 @@ body.special-account:not(.custom-theme) .sidebar-link.active { background: #fde0
   <!-- HISTORY -->
   <section id="view-history" class="view">
     <h2 class="page-title">Lịch sử làm bài</h2>
+    <div class="subs-tools history-tools">
+      <input id="historySearch" type="search" placeholder="Tìm theo tên đề hoặc môn học..." />
+      <select id="historySubjectFilter"><option value="">Tất cả môn học</option></select>
+    </div>
     <div id="historyList" class="history-list"></div>
     <p id="historyEmpty" class="empty" hidden>Chưa có bài nào được làm.</p>
   </section>
@@ -1946,6 +1950,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     subsSort: "new",
     subsSearch: "",
     subsSubject: "",
+    historySearch: "",
+    historySubject: "",
     sharedExamId: null,
     guestExam: null,
     guestMode: ""
@@ -3589,7 +3595,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   // ==================== LỊCH SỬ / BÀI NỘP ====================
   function renderHistory() {
-    const rows = state.mySubmissions.map(function (s) {
+    const allRows = state.mySubmissions.map(function (s) {
       const ex = oneRel(s.exam) || findOnlineExam(s.exam_id) || state.myExams.filter(function (e) { return e.id === s.exam_id; })[0];
       return {
         kind: "online",
@@ -3604,7 +3610,28 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         canReview: !!(ex && ex.show_answers !== false)
       };
     });
-    rows.sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
+    allRows.sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
+
+    // Bộ lọc môn + tìm kiếm
+    const hsel = $("#historySubjectFilter");
+    if (hsel) {
+      const subs = [];
+      allRows.forEach(function (h) { if (h.subject && subs.indexOf(h.subject) === -1) subs.push(h.subject); });
+      const key = subs.join("|");
+      if (hsel.dataset.key !== key) {
+        hsel.dataset.key = key;
+        hsel.innerHTML = '<option value="">Tất cả môn học</option>' +
+          subs.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + "</option>"; }).join("");
+      }
+      if (state.historySubject && subs.indexOf(state.historySubject) === -1) state.historySubject = "";
+      hsel.value = state.historySubject;
+    }
+    const hsearch = (state.historySearch || "").trim().toLowerCase();
+    const rows = allRows.filter(function (h) {
+      if (state.historySubject && h.subject !== state.historySubject) return false;
+      if (hsearch && ((h.title || "") + " " + (h.subject || "")).toLowerCase().indexOf(hsearch) === -1) return false;
+      return true;
+    });
 
     $("#historyList").innerHTML = rows.map(function (h) {
       const cls = h.score >= 8 ? "done" : h.score >= 5 ? "mid" : "low";
@@ -3620,6 +3647,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       "</div>";
     }).join("");
     $("#historyEmpty").hidden = rows.length !== 0;
+    $("#historyEmpty").textContent = allRows.length === 0
+      ? "Chưa có bài nào được làm."
+      : "Không có bài nào phù hợp với bộ lọc.";
   }
 
   function renderTeacherSubmissions(examId) {
@@ -4221,6 +4251,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         state.rankingMode = t.dataset.rank === "count" ? "count" : (t.dataset.rank === "progress" ? "progress" : "score");
         renderRanking();
       });
+    });
+
+    const historySearch = $("#historySearch");
+    if (historySearch) historySearch.addEventListener("input", function () {
+      state.historySearch = historySearch.value;
+      renderHistory();
+    });
+    const historySubject = $("#historySubjectFilter");
+    if (historySubject) historySubject.addEventListener("change", function () {
+      state.historySubject = historySubject.value;
+      renderHistory();
     });
 
     const subsSearch = $("#subsSearch");
