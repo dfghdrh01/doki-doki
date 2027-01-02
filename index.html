@@ -2986,12 +2986,24 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (e.subject && subs.indexOf(e.subject) === -1) subs.push(e.subject);
     });
     const listForPrivate = isTeacher() ? state.myExams : state.onlineExams;
-    const hasPrivate = listForPrivate.some(function (e) { return !!e.private_for; });
-    sel.innerHTML = '<option value="">Tất cả môn học</option>' +
-      (hasPrivate ? '<option value="__private">🔒 Bộ đề riêng (nửa đề)</option>' : "") +
+    const privSubjects = [];
+    listForPrivate.forEach(function (e) {
+      if (e.private_for && e.subject && privSubjects.indexOf(e.subject) === -1) privSubjects.push(e.subject);
+    });
+    const hasPrivate = privSubjects.length > 0;
+    const privOpts = hasPrivate
+      ? '<option value="__private">🔒 Bộ đề riêng (nửa đề)</option>' +
+        privSubjects.map(function (s) {
+          return '<option value="__private::' + esc(s) + '">🔒 ' + esc(s) + " (nửa đề)</option>";
+        }).join("")
+      : "";
+    sel.innerHTML = '<option value="">Tất cả môn học</option>' + privOpts +
       subs.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + "</option>"; }).join("");
     if (current === "__private" && hasPrivate) sel.value = "__private";
-    else if (current && subs.indexOf(current) !== -1) sel.value = current;
+    else if (current && current.indexOf("__private::") === 0) {
+      const ps = current.slice("__private::".length);
+      if (privSubjects.indexOf(ps) !== -1) sel.value = current;
+    } else if (current && subs.indexOf(current) !== -1) sel.value = current;
   }
 
   function renderHome() {
@@ -3054,6 +3066,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (!okSearch) return false;
       if (!subject) return true;
       if (subject === "__private") return !!e.private_for;
+      if (subject.indexOf("__private::") === 0) return !!e.private_for && e.subject === subject.slice("__private::".length);
       return e.subject === subject;
     };
 
@@ -3108,6 +3121,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (!okSearch) return false;
       if (!subject) return true;
       if (subject === "__private") return !!e.private_for;
+      if (subject.indexOf("__private::") === 0) return !!e.private_for && e.subject === subject.slice("__private::".length);
       return e.subject === subject;
     });
     $("#teacherEmpty").hidden = visible.length !== 0;
