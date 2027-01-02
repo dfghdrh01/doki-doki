@@ -2295,14 +2295,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         .select("id, title, subject, duration_seconds, created_at, teacher_id, question_count, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, profiles!exams_teacher_id_fkey(full_name)")
         .eq("published", true)
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(300);
       if (ex.error) {
         // dự phòng khi chưa thêm cột question_count
         ex = await sb.from("exams")
           .select("id, title, subject, duration_seconds, created_at, teacher_id, questions, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, profiles!exams_teacher_id_fkey(full_name)")
           .eq("published", true)
           .order("created_at", { ascending: false })
-          .limit(100);
+          .limit(300);
       }
       if (!ex.error) state.onlineExams = ex.data || [];
 
