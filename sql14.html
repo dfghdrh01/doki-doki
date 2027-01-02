@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="vi" translate="no">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="google" content="notranslate" />
+<title>doki doki — Copy SQL</title>
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f5f3fb;color:#1c2430;margin:0;padding:20px;line-height:1.5}
+  .wrap{max-width:860px;margin:0 auto}
+  h1{font-size:20px;letter-spacing:-.02em}
+  p{color:#64748b;font-size:14px}
+  button{display:inline-block;margin:8px 0 16px;padding:13px 20px;border:0;border-radius:12px;background:#7c3aed;color:#fff;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 6px 16px rgba(124,58,237,.3)}
+  button.copied{background:#16a34a}
+  pre{background:#fff;border:1px solid #e6e2f0;border-radius:14px;padding:16px;overflow:auto;font-size:12px;line-height:1.5;white-space:pre;max-height:70vh}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SQL tạo bảng cho doki doki</h1>
+  <p>Bấm nút <b>Copy toàn bộ SQL</b> bên dưới (không cần bôi đen), sau đó mở Supabase → SQL Editor → New query → dán → Run.</p>
+  <button id="copyBtn" type="button">📋 Copy toàn bộ SQL</button>
+  <pre id="view" class="notranslate" translate="no" xml:lang="en"></pre>
+</div>
+<script type="text/plain" id="sql-src" translate="no" class="notranslate">
+-- Dọn bài nộp spam của tài khoản "maria ozawa" (1000 bài) + chặn nộp quá nhanh/quá nhiều
+-- 1) Xoá toàn bộ bài nộp của maria ozawa
+delete from public.submissions
+where student_id = '4fb6d181-8bb0-49ae-b73e-79bddaf9a264';
+
+-- (tuỳ chọn) Nếu muốn xoá luôn tài khoản maria ozawa, bỏ dấu -- ở dòng dưới:
+-- delete from auth.users where id = '4fb6d181-8bb0-49ae-b73e-79bddaf9a264';
+
+-- 2) Chặn nộp bài: tối đa 15 lần/đề/học sinh và 4 bài/phút/học sinh
+create or replace function public.limit_submission_rate()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  attempt_count int;
+  recent_count int;
+begin
+  select count(*) into attempt_count
+    from public.submissions
+   where student_id = new.student_id and exam_id = new.exam_id;
+  if attempt_count >= 15 then
+    raise exception 'Bạn đã làm đề này quá nhiều lần (tối đa 15 lần).';
+  end if;
+
+  select count(*) into recent_count
+    from public.submissions
+   where student_id = new.student_id
+     and created_at > now() - interval '1 minute';
+  if recent_count >= 4 then
+    raise exception 'Bạn nộp bài quá nhanh, vui lòng thử lại sau ít phút.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_limit_submission_rate on public.submissions;
+create trigger trg_limit_submission_rate
+  before insert on public.submissions
+  for each row execute function public.limit_submission_rate();
+</script>
+<script>
+(function(){
+  var sqlEl = document.getElementById("sql-src");
+  var view = document.getElementById("view");
+  var btn = document.getElementById("copyBtn");
+  var sql = sqlEl.textContent.replace(/^\n+/, "").replace(/\s+$/, "");
+  view.textContent = sql;
+  function fallbackCopy(){
+    var ta = document.createElement("textarea");
+    ta.value = sql;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, sql.length);
+    try { document.execCommand("copy"); } catch(e) {}
+    document.body.removeChild(ta);
+  }
+  btn.addEventListener("click", function(){
+    var ok = function(){ btn.textContent = "✓ Đã copy! Dán vào SQL Editor và bấm Run"; btn.classList.add("copied"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(sql).then(ok).catch(function(){ fallbackCopy(); ok(); });
+    } else { fallbackCopy(); ok(); }
+  });
+})();
+</script>
+</body>
+</html>
