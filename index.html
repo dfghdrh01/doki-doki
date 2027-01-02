@@ -2292,14 +2292,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (!isTeacher()) {
       // Chỉ tải danh sách đề (không tải toàn bộ câu hỏi) — câu hỏi tải khi bấm "Làm bài"
       let ex = await sb.from("exams")
-        .select("id, title, subject, duration_seconds, created_at, teacher_id, question_count, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, profiles!exams_teacher_id_fkey(full_name)")
+        .select("id, title, subject, duration_seconds, created_at, teacher_id, question_count, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, private_for, profiles!exams_teacher_id_fkey(full_name)")
         .eq("published", true)
         .order("created_at", { ascending: false })
         .limit(300);
       if (ex.error) {
         // dự phòng khi chưa thêm cột question_count
         ex = await sb.from("exams")
-          .select("id, title, subject, duration_seconds, created_at, teacher_id, questions, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, profiles!exams_teacher_id_fkey(full_name)")
+          .select("id, title, subject, duration_seconds, created_at, teacher_id, questions, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, private_for, profiles!exams_teacher_id_fkey(full_name)")
           .eq("published", true)
           .order("created_at", { ascending: false })
           .limit(300);
@@ -2321,12 +2321,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (!sub.error) state.mySubmissions = sub.data || [];
     } else {
       let ex = await sb.from("exams")
-        .select("id, title, subject, duration_seconds, created_at, teacher_id, question_count, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at")
+        .select("id, title, subject, duration_seconds, created_at, teacher_id, question_count, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, private_for")
         .eq("teacher_id", state.user.id)
         .order("created_at", { ascending: false });
       if (ex.error) {
         ex = await sb.from("exams")
-          .select("id, title, subject, duration_seconds, created_at, teacher_id, questions, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at")
+          .select("id, title, subject, duration_seconds, created_at, teacher_id, questions, shuffle_questions, shuffle_options, show_answers, allow_retry, due_at, private_for")
           .eq("teacher_id", state.user.id)
           .order("created_at", { ascending: false });
       }
@@ -2985,9 +2985,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     state.myExams.forEach(function (e) {
       if (e.subject && subs.indexOf(e.subject) === -1) subs.push(e.subject);
     });
+    const listForPrivate = isTeacher() ? state.myExams : state.onlineExams;
+    const hasPrivate = listForPrivate.some(function (e) { return !!e.private_for; });
     sel.innerHTML = '<option value="">Tất cả môn học</option>' +
+      (hasPrivate ? '<option value="__private">🔒 Bộ đề riêng (nửa đề)</option>' : "") +
       subs.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + "</option>"; }).join("");
-    if (current && subs.indexOf(current) !== -1) sel.value = current;
+    if (current === "__private" && hasPrivate) sel.value = "__private";
+    else if (current && subs.indexOf(current) !== -1) sel.value = current;
   }
 
   function renderHome() {
@@ -3047,7 +3051,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         (e.title || "").toLowerCase().indexOf(search) !== -1 ||
         (e.subject || "").toLowerCase().indexOf(search) !== -1 ||
         teacherName(e).toLowerCase().indexOf(search) !== -1;
-      return okSearch && (!subject || e.subject === subject);
+      if (!okSearch) return false;
+      if (!subject) return true;
+      if (subject === "__private") return !!e.private_for;
+      return e.subject === subject;
     };
 
     const online = state.onlineExams.filter(match);
@@ -3098,7 +3105,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const okSearch = !search ||
         (e.title || "").toLowerCase().indexOf(search) !== -1 ||
         (e.subject || "").toLowerCase().indexOf(search) !== -1;
-      return okSearch && (!subject || e.subject === subject);
+      if (!okSearch) return false;
+      if (!subject) return true;
+      if (subject === "__private") return !!e.private_for;
+      return e.subject === subject;
     });
     $("#teacherEmpty").hidden = visible.length !== 0;
     $("#teacherEmpty").textContent = state.myExams.length === 0
