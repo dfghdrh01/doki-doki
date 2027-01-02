@@ -778,7 +778,8 @@ body.tet-theme #tetDecor { display: block; }
 .tet-couplet-l { left: 10px; }
 .tet-couplet-r { right: 10px; }
 @media (min-width: 1000px) { .tet-couplet { display: block; } }
-#tetPetals { position: fixed; inset: 0; overflow: hidden; }
+#tetFireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+#tetPetals { position: fixed; inset: 0; overflow: hidden; z-index: 1; }
 .tet-petal {
   position: absolute; top: -30px; color: #fde047; opacity: 0.85;
   animation-name: tetFall; animation-timing-function: linear; animation-iteration-count: infinite;
@@ -807,7 +808,7 @@ body.tet-theme .exam-card::after {
 }
 @media (prefers-reduced-motion: reduce) {
   .tet-petal, .tet-lantern { animation: none; }
-  #tetPetals { display: none; }
+  #tetPetals, #tetFireworks { display: none; }
 }
 
 /* ---------- Toast ---------- */
@@ -1270,6 +1271,7 @@ body.tet-theme .exam-card::after {
   <span class="tet-lantern tet-lantern-r">🏮</span>
   <span class="tet-couplet tet-couplet-l">An khang thịnh vượng</span>
   <span class="tet-couplet tet-couplet-r">Vạn sự như ý</span>
+  <canvas id="tetFireworks"></canvas>
   <div id="tetPetals"></div>
 </div>
 
@@ -2111,6 +2113,89 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function currentThemeId() {
     try { return localStorage.getItem(THEME_STORE_KEY) || "tet"; } catch (e) { return "tet"; }
   }
+  let fwRAF = 0, fwParts = [], fwCtx = null, fwLastSpawn = 0, fwLastTs = 0;
+  function fwResize() {
+    const c = $("#tetFireworks");
+    if (!c) return false;
+    try {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      c.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+      c.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+      fwCtx = c.getContext("2d");
+      if (!fwCtx) return false;
+      fwCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return true;
+    } catch (e) { fwCtx = null; return false; }
+  }
+  function fwSpawn() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const cx = w * (0.12 + Math.random() * 0.76);
+    const cy = h * (0.1 + Math.random() * 0.4);
+    const hue = [45, 0, 350, 28, 48][Math.floor(Math.random() * 5)];
+    const n = 26 + Math.floor(Math.random() * 18);
+    const speed = 1.5 + Math.random() * 1.8;
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n + Math.random() * 0.25;
+      const sp = speed * (0.55 + Math.random() * 0.7);
+      fwParts.push({
+        x: cx, y: cy,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 1, decay: 0.011 + Math.random() * 0.013,
+        hue: hue + (Math.random() * 18 - 9),
+        size: 1.3 + Math.random() * 1.8
+      });
+    }
+  }
+  function stopFireworks() {
+    if (fwRAF) { try { cancelAnimationFrame(fwRAF); } catch (e) {} }
+    fwRAF = 0;
+    fwParts = [];
+    const c = $("#tetFireworks");
+    if (c && fwCtx) {
+      try { fwCtx.clearRect(0, 0, c.width, c.height); } catch (e) {}
+    }
+  }
+  function startFireworks() {
+    const c = $("#tetFireworks");
+    if (!c || fwRAF) return;
+    try {
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    } catch (e) {}
+    if (!fwResize()) return;
+    fwLastSpawn = 0; fwLastTs = 0;
+    const step = function (ts) {
+      if (!document.body.classList.contains("tet-theme")) { stopFireworks(); return; }
+      const c2 = $("#tetFireworks");
+      if (!c2 || !fwCtx) { stopFireworks(); return; }
+      if (!document.hidden) {
+        if (!fwLastTs) fwLastTs = ts;
+        const dt = Math.min(2.2, (ts - fwLastTs) / 16.67) || 1;
+        fwLastTs = ts;
+        const w = window.innerWidth, h = window.innerHeight;
+        fwCtx.clearRect(0, 0, w, h);
+        if (!fwLastSpawn || ts - fwLastSpawn > 1200 + Math.random() * 900) {
+          fwLastSpawn = ts;
+          fwSpawn();
+        }
+        for (let i = fwParts.length - 1; i >= 0; i--) {
+          const p = fwParts[i];
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          p.vy += 0.032 * dt;
+          p.vx *= 0.985; p.vy *= 0.985;
+          p.life -= p.decay * dt;
+          if (p.life <= 0) { fwParts.splice(i, 1); continue; }
+          fwCtx.globalAlpha = Math.max(0, p.life);
+          fwCtx.fillStyle = "hsl(" + p.hue + ", 100%, 62%)";
+          fwCtx.beginPath();
+          fwCtx.arc(p.x, p.y, p.size * p.life + 0.3, 0, Math.PI * 2);
+          fwCtx.fill();
+        }
+        fwCtx.globalAlpha = 1;
+      }
+      fwRAF = requestAnimationFrame(step);
+    };
+    fwRAF = requestAnimationFrame(step);
+  }
   function initTetPetals() {
     const box = $("#tetPetals");
     if (!box || box.dataset.ready) return;
@@ -2139,7 +2224,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       document.body.classList.add("custom-theme");
     }
     document.body.classList.toggle("tet-theme", !!t.tet);
-    if (t.tet) initTetPetals();
+    if (t.tet) { initTetPetals(); startFireworks(); } else { stopFireworks(); }
     const greet = $("#tetGreeting");
     if (greet) greet.hidden = !t.tet;
     if (save !== false) { try { localStorage.setItem(THEME_STORE_KEY, t.id); } catch (e) {} }
@@ -4541,6 +4626,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   // ==================== KHỞI TẠO ====================
   applyTheme(currentThemeId(), false);
   initThemeUI();
+  window.addEventListener("resize", function () {
+    if (document.body.classList.contains("tet-theme")) fwResize();
+  });
   bindEvents();
   if (sb) {
     sb.auth.onAuthStateChange(function (event) {
