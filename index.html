@@ -764,7 +764,7 @@ body.special-account:not(.custom-theme) .sidebar-link.active { background: #fde0
 
 /* ---------- Giao diện Tết ---------- */
 #tetDecor { display: none; position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
-body.tet-theme #tetDecor { display: block; }
+body.tet-theme[data-view="home"] #tetDecor { display: block; }
 .tet-lantern { position: fixed; top: 62px; font-size: 34px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); animation: tetSwing 3.6s ease-in-out infinite; z-index: 1; }
 .tet-lantern-l { left: 10px; }
 .tet-lantern-r { right: 10px; animation-delay: -1.8s; }
@@ -2196,6 +2196,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     };
     fwRAF = requestAnimationFrame(step);
   }
+  function syncTetDecor() {
+    const on = document.body.classList.contains("tet-theme") && document.body.dataset.view === "home";
+    if (on) { initTetPetals(); startFireworks(); }
+    else stopFireworks();
+  }
   function initTetPetals() {
     const box = $("#tetPetals");
     if (!box || box.dataset.ready) return;
@@ -2224,7 +2229,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       document.body.classList.add("custom-theme");
     }
     document.body.classList.toggle("tet-theme", !!t.tet);
-    if (t.tet) { initTetPetals(); startFireworks(); } else { stopFireworks(); }
+    syncTetDecor();
     const greet = $("#tetGreeting");
     if (greet) greet.hidden = !t.tet;
     if (save !== false) { try { localStorage.setItem(THEME_STORE_KEY, t.id); } catch (e) {} }
@@ -2366,11 +2371,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function closeModal() { $("#modal").hidden = true; modalAction = null; }
 
   function showView(name) {
+    document.body.dataset.view = name;
     document.body.classList.toggle("no-menu", name === "auth" || name === "loading");
     $$(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + name); });
     $$(".nav-link").forEach(function (b) { b.classList.toggle("active", b.dataset.view === name); });
     $$(".sidebar-link[data-view]").forEach(function (b) { b.classList.toggle("active", b.dataset.view === name); });
     $("#topnav").hidden = !state.profile || name === "exam" || name === "guest";
+    syncTetDecor();
     window.scrollTo(0, 0);
   }
 
